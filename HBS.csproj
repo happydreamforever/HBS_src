@@ -36,13 +36,15 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="Config/hammerman_replay.json">
+    <!-- The server reads Config/ (server.properties first — Program.Main
+         exits without it) and Gamefiles/ (the csv tables, the npc and level
+         bases) from its working directory, so both trees have to reach bin
+         next to the exe. PreserveNewest, so runtime-only files survive;
+         without these rules a clean build starts and dies at
+         Config/server.properties or csv/buildings.csv. -->
+    <None Update="Config/**/*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <!-- The server reads Gamefiles from its working directory (the csv tables,
-         the npc and level bases), so the whole tree has to reach bin next to
-         the exe. PreserveNewest, so runtime-only files survive; without this
-         rule a clean build starts and dies at csv/buildings.csv. -->
     <None Update="Gamefiles/**/*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
