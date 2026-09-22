@@ -9,19 +9,21 @@ using UCS.Logic.DataSlots;
 
 namespace UCS.Packets.Messages.Server;
 
-// Replica of the reward-chance math the 30.125 client (libg.so) uses for an attack
-// on an npc_base. Every constant/formula below was reversed from the client binary:
+// Replica of the reward-chance math the 30.125 client (libg.so) applies when an npc_base
+// battle starts. Constants/formulas reversed from the client binary:
 //
-//   PlayerActionMenu::addLootAndResourceInfo        0x25330c  panel "chance to get" rows
 //   LogicHitpointComponent::loot                    0x3081a8  roll per destroyed building
 //   LogicHitpointComponent::getRandomArtifactPiece  0x3085e4  artifact piece roll
 //   LogicHitpointComponent::getRandomProtoPiece     0x3087e8  prototype part roll
-//   LogicHitpointComponent::shouldDropIntel         0x3089f0  intel roll
+//   LogicHitpointComponent::shouldDropIntel         0x3089f0  intel roll (townhall path only)
+//   LogicHitpointComponent::shouldDropExtraVp       0x308924  vp roll (townhall path only)
+//   PlayerActionMenu::addLootAndResourceInfo        0x25330c  panel "chance to get" rows
 //
-// Chance sources are globals.csv fields of LogicGlobals:
-//   ARTIFACT_DROP_CHANCE_BUILDING   +0x1ac   ARTIFACT_DROP_CHANCE_TOWNHALL   +0x1b0
-//   PROTO_PART_DROP_CHANCE_BUILDING +0x1b4   PROTO_PART_DROP_CHANCE_TOWNHALL +0x1b8
-//   INTEL_CHANCE_PVP                +0x3e8   INTEL_CHANCE_NPC                +0x3ec
+// loot() forks on the townhall: regular buildings roll ARTIFACT_DROP_CHANCE_BUILDING (+0x1ac)
+// and PROTO_PART_DROP_CHANCE_BUILDING (+0x1b4); the TH/CC of levels with level[+0x132]==0
+// (plain npc_base levels) rolls ARTIFACT_DROP_CHANCE_TOWNHALL (+0x1b0) and
+// PROTO_PART_DROP_CHANCE_TOWNHALL (+0x1b8) instead and is the ONLY place intel (+0x3ec)
+// and extra VP are rolled, plus the guaranteed npc-row TH piece counts.
 internal static class NpcAttackRewardChanceLog
 {
 	// artifact_bonuses.csv row index 10 ("BoostArtifactDrop") -> avatar boost slot global id.
@@ -45,7 +47,8 @@ internal static class NpcAttackRewardChanceLog
 			}
 
 			// --- panel resource rows (addLootAndResourceInfo): the node bundle; this branch
-			//     sends none, so the shown amounts are the generator formula (try_11):
+			//     writes zeros in PlayerMapState.EncodeNode, so rows show 0/hidden. The
+			//     generator formula (try_11) is what the bundle would carry:
 			//     ExpLevel * [400 gold / 250 wood / 120 stone / 60 iron], stone/iron gated ---
 			int expLevel = npc?.ExpLevel ?? 0;
 			sb.AppendLine($"[AttackReward] npc={npc?.Name ?? "?"} exp_level={expLevel}");
@@ -60,16 +63,18 @@ internal static class NpcAttackRewardChanceLog
 				sb.AppendLine($"[AttackReward] panel: iron={expLevel * 60}");
 			}
 
-			// --- per destroyed building: artifact piece (rand(1000) < chance permille) ---
-			int baseArtifact = GetGlobalInt("ARTIFACT_DROP_CHANCE_BUILDING");
+			// --- statue boost shared by every artifact roll ---
+			int baseRegular = GetGlobalInt("ARTIFACT_DROP_CHANCE_BUILDING");
+			int baseTownhall = GetGlobalInt("ARTIFACT_DROP_CHANCE_TOWNHALL");
 			int boost = device.Player.Avatar.ArtifactBoosts?.GetValueByGlobalID(BoostArtifactDropSlotId) ?? 0;
-			int artifactChance = baseArtifact + boost * baseArtifact / 100; // smmul /100, truncate
-			sb.AppendLine($"[AttackReward] artifact: base={baseArtifact} permille, statue_boost={boost}% -> {artifactChance} permille per building (roll rand(1000))");
+			int chanceRegular = baseRegular + boost * baseRegular / 100;         // smmul /100, truncate
+			int chanceTownhall = baseTownhall + boost * baseTownhall / 100;
+			sb.AppendLine($"[AttackReward] artifact regular building: {chanceRegular} permille (base {baseRegular} + boost {boost}%), roll rand(1000) per building");
+			sb.AppendLine($"[AttackReward] artifact townhall: {chanceTownhall} permille (base {baseTownhall} + boost {boost}%), roll rand(1000) once");
 
 			// rarity split: artifacts.csv rows of this level's artifact type, weights = PieceDropChance
 			int type = 1; // plain npc_base level = ArtifactType 1 (event stages remap the tile instead)
 			int totalWeight = 0;
-			List<string> rarityLines = new List<string>();
 			foreach (Data d in CSVManager.Tables.DataTables[29].Datas)
 			{
 				if (string.IsNullOrEmpty(d.Row.Name) || d.Row.Table.Columns["ArtifactType"] == null)
@@ -84,30 +89,27 @@ internal static class NpcAttackRewardChanceLog
 					continue;
 				}
 				totalWeight += weight;
-				rarityLines.Add($"{piece} {weight}/{totalWeight}");
-			}
-			foreach (string line in rarityLines)
-			{
-				sb.AppendLine($"[AttackReward] artifact rarity: {line} of total {totalWeight} (pick rand({totalWeight}))");
+				sb.AppendLine($"[AttackReward] artifact rarity: {piece} {weight}/{totalWeight} (pick rand({totalWeight}))");
 			}
 
 			// town hall destroyed: guaranteed piece counts straight from npcs.csv (NPC path)
 			sb.AppendLine($"[AttackReward] artifact TH guarantee: common={npc?.CommonArtifactPiecesFromTownHall ?? 0} rare={npc?.RareArtifactPiecesFromTownHall ?? 0} epic={npc?.EpicArtifactPiecesFromTownHall ?? 0}");
 
-			// --- per destroyed building: prototype part (rand(1000) < chance permille, then rand(4)) ---
-			int protoChance = GetGlobalInt("PROTO_PART_DROP_CHANCE_BUILDING");
-			sb.AppendLine($"[AttackReward] prototype part: {protoChance} permille per building (townhall-only constant {GetGlobalInt("PROTO_PART_DROP_CHANCE_TOWNHALL")} is not used on this path)");
+			// --- prototype parts: regular buildings never roll (0 permille); the TH rolls
+			//     PROTO_PART_DROP_CHANCE_TOWNHALL, then rand(4) over ProtoPart1..4 ---
+			sb.AppendLine($"[AttackReward] prototype part: regular={GetGlobalInt("PROTO_PART_DROP_CHANCE_BUILDING")} permille, townhall={GetGlobalInt("PROTO_PART_DROP_CHANCE_TOWNHALL")} permille (roll rand(1000) once at the TH)");
 
-			// --- per destroyed building: intel (rand(100) < chance percent) ---
+			// --- intel: townhall path only, rand(100) < INTEL_CHANCE_NPC + 10*held ---
 			int heldIntel = 0; // server does not persist intel (IntelMessage 24352 is a stub)
 			int intelChance = GetGlobalInt("INTEL_CHANCE_NPC") + heldIntel * 10;
-			sb.AppendLine($"[AttackReward] intel: base={GetGlobalInt("INTEL_CHANCE_NPC")}% +10%/held(held={heldIntel}) -> {intelChance}% per building (roll rand(100); pvp would be {GetGlobalInt("INTEL_CHANCE_PVP")}%)");
+			sb.AppendLine($"[AttackReward] intel: {intelChance}% (base {GetGlobalInt("INTEL_CHANCE_NPC")} +10%/held, held={heldIntel}), roll rand(100) once at the TH; pvp would be {GetGlobalInt("INTEL_CHANCE_PVP")}%");
 
-			// --- aggregate over the level's buildings (loot() rolls once per destroyed building) ---
+			// --- aggregate over the level's buildings (loot() rolls once per destroyed building;
+			//     exactly one of them is the TH) ---
 			int buildings = 0;
 			try
 			{
-				if ((JObject.Parse(levelJson)["buildings"] as JArray) is JArray arr)
+				if (JObject.Parse(levelJson)["buildings"] is JArray arr)
 				{
 					buildings = arr.Count;
 				}
@@ -116,8 +118,9 @@ internal static class NpcAttackRewardChanceLog
 			{
 				// keep 0 on malformed json; Encode() already fell back to a safe level
 			}
-			sb.AppendLine($"[AttackReward] buildings={buildings}");
-			sb.AppendLine($"[AttackReward] expected: artifacts={(buildings * artifactChance) / 1000.0:0.##} proto={(buildings * protoChance) / 1000.0:0.##} intel={(buildings * intelChance) / 100.0:0.##}");
+			int regularBuildings = Math.Max(0, buildings - 1);
+			sb.AppendLine($"[AttackReward] buildings={buildings} (regular={regularBuildings}, townhall=1)");
+			sb.AppendLine($"[AttackReward] expected: artifacts={(regularBuildings * chanceRegular + chanceTownhall) / 1000.0:0.##} proto={(regularBuildings * GetGlobalInt("PROTO_PART_DROP_CHANCE_BUILDING") + GetGlobalInt("PROTO_PART_DROP_CHANCE_TOWNHALL")) / 1000.0:0.##} intel={intelChance / 100.0:0.##}");
 			sb.AppendLine("[AttackReward] === END ===");
 			Logger.WriteDebug(sb.ToString());
 		}
