@@ -481,6 +481,8 @@ internal class NpcDataMessage : Message
 			LevelID = 2560;
 			break;
 		}
+		// npc-attack reward chances: replicate what libg computes/rolls for this battle.
+		NpcAttackRewardChanceLog.Log(Device, LevelID, ScoutMode, num8, text2);
 		Data.AddInt(num8);
 		Logger.WriteDebug($"最终的npc_global_id数值：{num8}");
 		Data.AddInt(LevelID);
