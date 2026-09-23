@@ -10,23 +10,31 @@ using UCS.Helpers.List;
 
 namespace UCS.Logic.Clan;
 
+// Wire = libg CoopMissionConfiguration (3 int32, decode @0x3184e1). Field meaning proven
+// in CoopMapScreen::createMission (@0x23a141): the 'intel' label shows [+0], the 'points'
+// label shows [+4], and [+8] is the DIFFICULTY switched over 0..3 — any other value
+// (including >=4) falls into the default case and renders TID_OPERATION_DIFFICULTY_5
+// "Impossible" on the card.
 public class CoopMissionConfiguration
 {
 	public int MissionId { get; set; }
 
-	public int Difficulty { get; set; }
+	public int IntelCost { get; set; }
 
-	public int RequiredBuildingCount { get; set; }
+	public int VpsReward { get; set; }
+
+	public int Difficulty { get; set; }
 
 	public CoopMissionConfiguration()
 	{
 	}
 
-	public CoopMissionConfiguration(int missionId, int difficulty, int requiredBuildingCount)
+	public CoopMissionConfiguration(int missionId, int intelCost, int vpsReward, int difficulty)
 	{
 		MissionId = missionId;
+		IntelCost = intelCost;
+		VpsReward = vpsReward;
 		Difficulty = difficulty;
-		RequiredBuildingCount = requiredBuildingCount;
 	}
 
 	public byte[] Encode
@@ -34,9 +42,9 @@ public class CoopMissionConfiguration
 		get
 		{
 			List<byte> list = new List<byte>();
-			list.AddInt(MissionId);
+			list.AddInt(IntelCost);
+			list.AddInt(VpsReward);
 			list.AddInt(Difficulty);
-			list.AddInt(RequiredBuildingCount);
 			return list.ToArray();
 		}
 	}
@@ -234,7 +242,7 @@ internal static class CoopMissionCatalog
 		lock (_lock)
 		{
 			EnsureLoaded();
-			return _configurations.Select((CoopMissionConfiguration c) => new CoopMissionConfiguration(c.MissionId, c.Difficulty, c.RequiredBuildingCount)).ToList();
+			return _configurations.Select((CoopMissionConfiguration c) => new CoopMissionConfiguration(c.MissionId, c.IntelCost, c.VpsReward, c.Difficulty)).ToList();
 		}
 	}
 
@@ -387,9 +395,12 @@ internal static class CoopMissionCatalog
 			}
 			for (int missionId = 1; missionId <= BaseCountByMission.Length; missionId++)
 			{
-				int difficulty = Math.Min(4, (missionId - 1) / 4);
-				int requiredBuildings = Math.Max(1, BaseCountByMission[missionId - 1] * 10);
-				configs.Add(new CoopMissionConfiguration(missionId, difficulty, requiredBuildings));
+				// The client renders the difficulty label only for 0..3 (too easy / easy /
+				// normal / hard); >=4 hits the switch default = "Impossible".
+				int difficulty = Math.Min(3, (missionId - 1) / 6);
+				int intelCost = IntelCostByMission[missionId - 1];
+				int vpsReward = 40 + missionId * 20;
+				configs.Add(new CoopMissionConfiguration(missionId, intelCost, vpsReward, difficulty));
 			}
 			Logger.Write($"[Alliance] coop catalog: {configs.Count} operations, {coopNpcs.Count} unique power bases, {TotalTileCount} map tiles");
 		}
