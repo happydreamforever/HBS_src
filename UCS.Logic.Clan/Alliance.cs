@@ -448,7 +448,7 @@ public static class AllianceManager
 		}
 	}
 
-	public static void SendCoopOwnAttacks(Device device)
+	internal static void SendCoopOwnAttacks(Device device)
 	{
 		if (device?.Player?.Avatar == null)
 		{
