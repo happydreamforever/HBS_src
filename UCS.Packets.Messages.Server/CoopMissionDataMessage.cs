@@ -51,21 +51,23 @@ internal class CoopMissionDataMessage : Message
 		{
 			foreach (CoopBase coopBase in mission.Bases)
 			{
-				if (coopBase != null && coopBase.State == 2)
+				if (coopBase != null && coopBase.State == 2
+					&& (coopBase.RemainingHpPercent <= 0 || coopBase.RemainingHp <= 0))
 				{
 					destroyed++;
 				}
 			}
 		}
-		Logger.Write($"[Alliance] CoopMissionData(24166) alliance={allianceId} mission={mission.MissionId} state={mission.State} destroyed={destroyed}/{mission.Bases?.Count ?? 0} wireEndTime=0 serverEndTime={mission.EndTime}");
+		long userId = Device.Player.Avatar.UserID;
+		int wireEndTime = CoopClientTime.GetActiveMissionWireEndTime(userId, mission);
+		Logger.Write($"[Alliance] CoopMissionData(24166) alliance={allianceId} player={userId} mission={mission.MissionId} state={mission.State} destroyed={destroyed}/{mission.Bases?.Count ?? 0} wireEndTime={wireEndTime} clientNow={CoopClientTime.GetUnixTime(userId)} serverEndTime={mission.EndTime}");
 		Data.AddInt(0);
 		Data.AddInt(mission.State);
 		Data.AddInt(destroyed);
-		// int4 -> CoopState+0x0c: client computes EndTime - globalTime (@0x284b24).
-		// Global time is often still ~0 when the coop UI opens, so publishing the
-		// real epoch EndTime shows "Can start new operation in: 20720d". Keep
-		// mission.EndTime server-side for expiry; always send 0 on the wire here.
-		Data.AddInt(0);
+		// int4 -> CoopState+0x0c: getSecondsLeft = EndTime - globalTime. EndTime must
+		// use the same clock as OwnHomeDataMessage (24101). wireEndTime=0 makes
+		// getSecondsLeft<=0 and the client shows "Operation over" immediately.
+		Data.AddInt(wireEndTime);
 		Data.AddInt(0);
 		Data.AddInt(0);
 		Data.AddInt(mission.Bases?.Count ?? 0);

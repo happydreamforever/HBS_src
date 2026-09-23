@@ -409,6 +409,7 @@ public static class AllianceManager
 			{
 				return;
 			}
+			SanitizeCoopBaseStates(alliance.CoopMission);
 			RefreshCoopMissionAggregateState(alliance.CoopMission);
 			TryExpireCoopMission(alliance, save: true);
 			// Belt-and-suspenders: never leave a completed shell on the wire.
@@ -425,6 +426,25 @@ public static class AllianceManager
 	private static int CoopNow()
 	{
 		return (int)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+	}
+
+	internal static void SanitizeCoopBaseStates(CoopMissionState mission)
+	{
+		if (mission?.Bases == null)
+		{
+			return;
+		}
+		foreach (CoopBase baseState in mission.Bases)
+		{
+			if (baseState == null)
+			{
+				continue;
+			}
+			if (baseState.State == 2 && baseState.RemainingHpPercent > 0 && baseState.RemainingHp > 0)
+			{
+				baseState.State = 0;
+			}
+		}
 	}
 
 	// Mission State must reflect all bases, not only the last attacked tile.

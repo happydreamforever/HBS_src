@@ -4,6 +4,7 @@ using System.IO;
 using Newtonsoft.Json.Linq;
 using UCS.Core;
 using UCS.Helpers.List;
+using UCS.Logic.Clan;
 using UCS.Logic.Enums;
 using UCS.Logic.Manager;
 
@@ -62,11 +63,7 @@ internal class OwnHomeDataMessage : Message
 
 	private int GetClientUnixTime()
 	{
-		if (Device.Player.Avatar.UserID == HammermanTestPlayerId)
-		{
-			return HammermanTestUnixTime;
-		}
-		return checked((int)DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+		return CoopClientTime.GetUnixTime(Device.Player.Avatar.UserID);
 	}
 
 	private void EnsureHammermanTestPlayerEligibility()
