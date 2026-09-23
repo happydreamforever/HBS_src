@@ -29,15 +29,26 @@ internal static class CoopClientTime
 		}
 		int now = GetUnixTime(userId);
 		const int operationWindowSeconds = 86400;
-		// Server persists EndTime with real UTC (CoopNow). Player 100026 receives
-		// HammermanTestUnixTime in 24101 while coop globalTime often stays ~0, so
-		// publishing the UTC EndTime makes getSecondsLeft ≈ EndTime (~20720d).
-		// When server EndTime is far ahead of the 24101 clock, send a small epoch
-		// value so getSecondsLeft ≈ 24h while globalTime is still unset.
-		if (mission.EndTime > now + operationWindowSeconds + 3600)
-		{
-			return operationWindowSeconds;
-		}
+		// EndTime must live on the same epoch as 24101 / globalTime. A bare 86400
+		// only works for the single frame globalTime is still 0 after 24166; once
+		// globalTime catches up to Hammerman (~1.78e9) getSecondsLeft goes negative
+		// and the client shows "Operation over" + cooldown.
 		return now + operationWindowSeconds;
+	}
+
+	public static int GetActiveMissionWireStartTime(long userId, CoopMissionState mission)
+	{
+		if (mission == null || mission.MissionId < 0 || mission.State != 1)
+		{
+			return 0;
+		}
+		int now = GetUnixTime(userId);
+		// int2 must be non-zero while an operation is live (CoopMapScreen::update
+		// cbz on CoopState+0x04 @0x23be85). Use the 24101 clock, not UTC StartTime.
+		if (mission.StartTime > 0 && mission.StartTime <= now)
+		{
+			return mission.StartTime;
+		}
+		return now;
 	}
 }

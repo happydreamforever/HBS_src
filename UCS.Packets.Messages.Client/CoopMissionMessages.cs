@@ -65,13 +65,14 @@ internal class StartCoopMissionMessage : Message
 		Logger.Write($"[Alliance] StartCoopMission alliance={updated.AllianceId} mission={MissionId}");
 		foreach (Level member in ResourcesManager.GetOnlineAllianceMembers(updated.AllianceId))
 		{
-			new CoopMissionConfigurationMessage(member.Client).Send();
-			new CoopMissionDataMessage(member.Client).Send();
+			// Match login order (Authentication): 24301 → 24353 → 24166 → 24172.
 			updated.RefreshCoopAttackStatus();
 			new AllianceDataMessage(member.Client)
 			{
 				Alliance = updated
 			}.Send();
+			new CoopMissionConfigurationMessage(member.Client).Send();
+			new CoopMissionDataMessage(member.Client).Send();
 			AllianceManager.SendCoopOwnAttacks(member.Client);
 		}
 	}
