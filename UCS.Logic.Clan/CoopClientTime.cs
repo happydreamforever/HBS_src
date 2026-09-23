@@ -28,6 +28,16 @@ internal static class CoopClientTime
 			return 0;
 		}
 		int now = GetUnixTime(userId);
-		return mission.EndTime > now ? mission.EndTime : now + 86400;
+		const int operationWindowSeconds = 86400;
+		// Server persists EndTime with real UTC (CoopNow). Player 100026 receives
+		// HammermanTestUnixTime in 24101 while coop globalTime often stays ~0, so
+		// publishing the UTC EndTime makes getSecondsLeft ≈ EndTime (~20720d).
+		// When server EndTime is far ahead of the 24101 clock, send a small epoch
+		// value so getSecondsLeft ≈ 24h while globalTime is still unset.
+		if (mission.EndTime > now + operationWindowSeconds + 3600)
+		{
+			return operationWindowSeconds;
+		}
+		return now + operationWindowSeconds;
 	}
 }
