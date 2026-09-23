@@ -371,6 +371,35 @@ public static class AllianceManager
 		return CoopMissionCatalog.GetConfigurations();
 	}
 
+	public static void ResetStuckCoopMissionOnLogin(long allianceId)
+	{
+		lock (_lock)
+		{
+			EnsureLoaded();
+			if (_alliances == null || !_alliances.TryGetValue(allianceId, out Alliance alliance))
+			{
+				return;
+			}
+			CoopMissionState mission = alliance.CoopMission;
+			if (mission == null || mission.MissionId < 0)
+			{
+				return;
+			}
+			RefreshCoopMissionAggregateState(mission);
+			bool allDestroyed = mission.Bases != null && mission.Bases.Count > 0
+				&& mission.Bases.TrueForAll((CoopBase b) => b != null && b.State == 2);
+			bool noProgress = mission.Bases == null || mission.Bases.Count == 0
+				|| mission.Bases.All((CoopBase b) => b == null
+					|| (b.AttackCount == 0 && b.SabotageCount == 0 && b.State == 0 && b.RemainingHpPercent >= 100));
+			if (mission.State == 2 || mission.SummaryReported || allDestroyed || noProgress)
+			{
+				Logger.Write($"[Alliance] login reset coop mission alliance={allianceId} mission={mission.MissionId} state={mission.State} summary={mission.SummaryReported} allDestroyed={allDestroyed} noProgress={noProgress}");
+				ResetCoopMissionToIdle(mission);
+				Save();
+			}
+		}
+	}
+
 	public static void PrepareCoopMissionForWire(long allianceId)
 	{
 		lock (_lock)
@@ -382,6 +411,13 @@ public static class AllianceManager
 			}
 			RefreshCoopMissionAggregateState(alliance.CoopMission);
 			TryExpireCoopMission(alliance, save: true);
+			// Belt-and-suspenders: never leave a completed shell on the wire.
+			if (alliance.CoopMission != null && alliance.CoopMission.State == 2)
+			{
+				Logger.Write($"[Alliance] force-clearing completed coop mission alliance={alliance.AllianceId} mission={alliance.CoopMission.MissionId}");
+				ResetCoopMissionToIdle(alliance.CoopMission);
+				Save();
+			}
 			EnsureCoopAttackQuotaFresh(alliance, save: true);
 		}
 	}
@@ -500,6 +536,7 @@ public static class AllianceManager
 				return false;
 			}
 			TryExpireCoopMission(alliance, save: true);
+			RefreshCoopMissionAggregateState(alliance.CoopMission);
 			CoopMissionConfiguration config = CoopMissionCatalog.GetConfiguration(missionId);
 			if (config == null)
 			{
@@ -507,11 +544,11 @@ public static class AllianceManager
 				return false;
 			}
 			int now = CoopNow();
-			RefreshCoopMissionAggregateState(alliance.CoopMission);
-			if (alliance.CoopMission != null && alliance.CoopMission.State == 1 && alliance.CoopMission.EndTime > now)
+			// Private server: starting a new operation replaces any lingering shell.
+			if (alliance.CoopMission != null && alliance.CoopMission.MissionId >= 0)
 			{
-				failureReason = "mission_active";
-				return false;
+				Logger.Write($"[Alliance] replacing coop mission alliance={alliance.AllianceId} old={alliance.CoopMission.MissionId} new={missionId}");
+				ResetCoopMissionToIdle(alliance.CoopMission);
 			}
 			alliance.CoopMission ??= new CoopMissionState();
 			alliance.CoopMission.MissionId = config.MissionId;

@@ -217,14 +217,19 @@ internal class Authentication : Message
 				Alliance alliance = AllianceManager.Get(avatar.AllianceId);
 				if (alliance != null)
 				{
+					AllianceManager.ResetStuckCoopMissionOnLogin(avatar.AllianceId);
 					AllianceManager.PrepareCoopMissionForWire(avatar.AllianceId);
-					alliance.RefreshCoopAttackStatus();
-					new AllianceDataMessage(Device)
+					alliance = AllianceManager.Get(avatar.AllianceId);
+					if (alliance != null)
 					{
-						Alliance = alliance
-					}.Send();
-					int remaining = AllianceManager.GetRemainingCoopAttacks(avatar.AllianceId, avatar.UserID);
-					Logger.Write($"[Alliance] login coop gate player={avatar.UserID} role={avatar.AllianceRole} totalOps={Math.Max(1, alliance.CoopMission?.TotalAmountOfStartedMissions ?? 0)} remainingAttacks={remaining} mission={alliance.CoopMission?.MissionId ?? -1}");
+						alliance.RefreshCoopAttackStatus();
+						new AllianceDataMessage(Device)
+						{
+							Alliance = alliance
+						}.Send();
+						int remaining = AllianceManager.GetRemainingCoopAttacks(avatar.AllianceId, avatar.UserID);
+						Logger.Write($"[Alliance] login coop gate player={avatar.UserID} role={avatar.AllianceRole} totalOps={Math.Max(1, alliance.CoopMission?.TotalAmountOfStartedMissions ?? 0)} remainingAttacks={remaining} mission={alliance.CoopMission?.MissionId ?? -1}");
+					}
 				}
 			}
 			// Client loads the operation catalog (MM+0x98) from 24353 before 24166 is applied.

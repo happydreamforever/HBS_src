@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using UCS.Core;
 using UCS.Helpers.List;
 using UCS.Logic.Clan;
 using UCS.Logic.Manager;
@@ -34,6 +35,7 @@ internal class CoopMissionDataMessage : Message
 		CoopMissionState mission = alliance?.CoopMission;
 		if (mission == null || mission.MissionId < 0)
 		{
+			Logger.Write($"[Alliance] CoopMissionData(24166) alliance={allianceId} idle");
 			Data.AddInt(-1);
 			Data.AddInt(0);
 			Data.AddInt(0);
@@ -55,10 +57,15 @@ internal class CoopMissionDataMessage : Message
 				}
 			}
 		}
+		Logger.Write($"[Alliance] CoopMissionData(24166) alliance={allianceId} mission={mission.MissionId} state={mission.State} destroyed={destroyed}/{mission.Bases?.Count ?? 0} wireEndTime=0 serverEndTime={mission.EndTime}");
 		Data.AddInt(0);
 		Data.AddInt(mission.State);
 		Data.AddInt(destroyed);
-		Data.AddInt(mission.EndTime);
+		// int4 -> CoopState+0x0c: client computes EndTime - globalTime (@0x284b24).
+		// Global time is often still ~0 when the coop UI opens, so publishing the
+		// real epoch EndTime shows "Can start new operation in: 20720d". Keep
+		// mission.EndTime server-side for expiry; always send 0 on the wire here.
+		Data.AddInt(0);
 		Data.AddInt(0);
 		Data.AddInt(0);
 		Data.AddInt(mission.Bases?.Count ?? 0);
