@@ -211,8 +211,16 @@ internal class Device
 		}.Send();
 	}
 
+	// kkk diamond repeat-grant test (+500 every 10 s after login). DISABLED —
+	// flip to true to resume the loop; all the loop code below is kept.
+	internal const bool DiamondAddTestEnabled = false;
+
 	internal void StartDiamondAddTestLoop()
 	{
+		if (!DiamondAddTestEnabled)
+		{
+			return;
+		}
 		if (Player?.Avatar == null || Player.Avatar.UserID != 100026L)
 		{
 			return;

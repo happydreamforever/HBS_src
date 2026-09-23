@@ -1,3 +1,4 @@
+using System;
 using UCS.Core;
 using UCS.Core.Network;
 using UCS.Helpers.Binary;
@@ -18,7 +19,15 @@ internal class StartCoopMissionMessage : Message
 
 	internal override void Decode()
 	{
+		int length = (int)Reader.BaseStream.Length;
 		MissionId = Reader.ReadInt32();
+		// 14171 diagnostic: log everything the client actually sent. If the
+		// mission id is 0 or garbage, the trailing hex shows whether the real
+		// field sits after an extra leading int (e.g. a base tick).
+		int rest = length - (int)Reader.BaseStream.Position;
+		byte[] tail = rest > 0 ? Reader.ReadBytes(rest) : new byte[0];
+		Logger.Write($"[Alliance] StartCoopMission(14171) payload: length={length}, missionId={MissionId}"
+			+ (rest > 0 ? ", trailingBytes=" + rest + ", trailing=" + BitConverter.ToString(tail) : ", no trailing bytes"));
 	}
 
 	internal override void Process()
