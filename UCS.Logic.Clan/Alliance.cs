@@ -380,9 +380,49 @@ public static class AllianceManager
 			{
 				return;
 			}
+			RefreshCoopMissionAggregateState(alliance.CoopMission);
 			TryExpireCoopMission(alliance, save: true);
 			EnsureCoopAttackQuotaFresh(alliance, save: true);
 		}
+	}
+
+	private static int CoopNow()
+	{
+		return (int)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+	}
+
+	// Mission State must reflect all bases, not only the last attacked tile.
+	internal static void RefreshCoopMissionAggregateState(CoopMissionState mission)
+	{
+		if (mission == null || mission.MissionId < 0 || mission.Bases == null || mission.Bases.Count == 0)
+		{
+			return;
+		}
+		bool allDestroyed = mission.Bases.TrueForAll((CoopBase b) => b != null && b.State == 2);
+		if (allDestroyed)
+		{
+			mission.State = 2;
+			return;
+		}
+		if (mission.State == 2)
+		{
+			mission.State = 1;
+		}
+	}
+
+	internal static void ResetCoopMissionToIdle(CoopMissionState mission)
+	{
+		if (mission == null)
+		{
+			return;
+		}
+		mission.MissionId = -1;
+		mission.State = 0;
+		mission.StartTime = 0;
+		mission.EndTime = 0;
+		mission.Bases = new List<CoopBase>();
+		mission.AttackedPlayerIds = new List<long>();
+		mission.SummaryReported = false;
 	}
 
 	internal static void EnsureCoopAttackQuotaFresh(Alliance alliance, bool save)
@@ -426,17 +466,20 @@ public static class AllianceManager
 		{
 			return false;
 		}
-		int now = (int)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-		if (mission.EndTime > now)
+		int now = CoopNow();
+		bool timeExpired = mission.EndTime > 0 && mission.EndTime <= now;
+		bool completed = mission.State == 2;
+		// EndTime is an epoch second on the wire. Values far in the future (or
+		// before StartTime) make getSecondsLeft explode when client global time
+		// is still near zero — the UI shows "Can start new operation in: 20720d".
+		bool corruptEndTime = mission.EndTime > now + 172800
+			|| (mission.StartTime > 0 && mission.EndTime > 0 && mission.EndTime < mission.StartTime);
+		if (!timeExpired && !completed && !corruptEndTime)
 		{
 			return false;
 		}
-		mission.MissionId = -1;
-		mission.State = 0;
-		mission.StartTime = 0;
-		mission.EndTime = 0;
-		mission.Bases = new List<CoopBase>();
-		mission.AttackedPlayerIds = new List<long>();
+		Logger.Write($"[Alliance] clearing coop mission alliance={alliance.AllianceId} mission={mission.MissionId} reason={(completed ? "completed" : (corruptEndTime ? "bad_end_time" : "expired"))} endTime={mission.EndTime} now={now}");
+		ResetCoopMissionToIdle(mission);
 		if (save)
 		{
 			Save();
@@ -463,7 +506,8 @@ public static class AllianceManager
 				failureReason = "mission_not_found";
 				return false;
 			}
-			int now = (int)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+			int now = CoopNow();
+			RefreshCoopMissionAggregateState(alliance.CoopMission);
 			if (alliance.CoopMission != null && alliance.CoopMission.State == 1 && alliance.CoopMission.EndTime > now)
 			{
 				failureReason = "mission_active";
@@ -473,6 +517,7 @@ public static class AllianceManager
 			alliance.CoopMission.MissionId = config.MissionId;
 			alliance.CoopMission.StartTime = now;
 			alliance.CoopMission.State = 1;
+			// 24 h operation window; private server clears on completion immediately.
 			alliance.CoopMission.EndTime = now + 86400;
 			alliance.CoopMission.Difficulty = config.Difficulty;
 			alliance.CoopMission.IntelCost = CoopMissionCatalog.GetIntelCost(config.MissionId);
@@ -502,7 +547,7 @@ public static class AllianceManager
 			{
 				return 0;
 			}
-			int now = (int)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+			int now = CoopNow();
 			if (mission.EndTime > 0 && mission.EndTime <= now)
 			{
 				return 0;
@@ -620,7 +665,7 @@ public static class AllianceManager
 				coopBase.State = 2;
 			}
 			alliance.CoopMission.StartedMissions = Math.Max(alliance.CoopMission.StartedMissions, 1);
-			alliance.CoopMission.State = coopBase.State == 2 ? 2 : 1;
+			RefreshCoopMissionAggregateState(alliance.CoopMission);
 			Save();
 			return true;
 		}
@@ -644,7 +689,7 @@ public static class AllianceManager
 				coopBase.State = 2;
 			}
 			alliance.CoopMission.StartedMissions = Math.Max(alliance.CoopMission.StartedMissions, 1);
-			alliance.CoopMission.State = coopBase.State == 2 ? 2 : 1;
+			RefreshCoopMissionAggregateState(alliance.CoopMission);
 			Save();
 			return true;
 		}
