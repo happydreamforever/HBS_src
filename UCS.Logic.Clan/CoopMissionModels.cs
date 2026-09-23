@@ -69,6 +69,10 @@ public class CoopBase
 
 	public int RemainingHpPercent { get; set; }
 
+	// Hit points the base starts the operation with (defenses * 100). CoopBase int4
+	// (max-hp display) needs it; fallback to RemainingHp keeps pre-MaxHp saves intact.
+	public int MaxHp { get; set; }
+
 	public int SabotageCount { get; set; }
 
 	public string Note { get; set; } = "";
@@ -85,13 +89,29 @@ public class CoopBase
 	{
 		get
 		{
-			// Matches libg CoopBase::encode: 6 int32, attacker name, optional LogicLong,
-			// display name, then CoopBaseNote (string, string, int32).
+			// Matches libg CoopBase::encode: 6 int32, attacker name string, optional
+			// LogicLong, display name string, then CoopBaseNote (string, string, int32).
+			// Int semantics proven in CoopMapScreen::openContextMenu (@0x23c674) and
+			// CoopMapItem::update (@0x23995c):
+			//   int1 = tile index — CoopState::getCoopBase (@0x284b50) finds the tapped
+			//          base by comparing [+0] against the tile index;
+			//   int2 = hp percent — decreasing values trigger the damage animation
+			//          (@0x2399e4), 0 = destroyed;
+			//   int3/int4 = "current / max" hp pair, shown as one text (@0x239c58);
+			//          openContextMenu treats int3 == int4 as FULL HEALTH, which keeps the
+			//          "Base under attack!" flag off a fresh base. The old mapping sent
+			//          (State=0, RemainingHpPercent=100) there — mismatched on every base.
+			//   int5/int6 = free counters (sabotages / attacks).
+			// Strings: the first string (+0x18) is the "under attack by" attacker name
+			// (CoopBase::getUnderAttackBy @0x31d856 reads +0x18), the LogicLong (+0x1c)
+			// the attacker id (getUnderAttackByID), the second string (+0x20) the display
+			// name (getName @0x31d85e). We never mark a base under attack ourselves.
+			int maxHp = MaxHp > 0 ? MaxHp : RemainingHp;
 			List<byte> list = new List<byte>();
-			list.AddInt(BaseId);
 			list.AddInt(TileIndex);
-			list.AddInt(State);
 			list.AddInt(RemainingHpPercent);
+			list.AddInt(RemainingHp);
+			list.AddInt(maxHp);
 			list.AddInt(SabotageCount);
 			list.AddInt(AttackCount);
 			list.AddString("");
@@ -114,6 +134,7 @@ public class CoopBase
 			LevelFile = LevelFile,
 			State = State,
 			RemainingHpPercent = RemainingHpPercent,
+			MaxHp = MaxHp,
 			SabotageCount = SabotageCount,
 			Note = Note,
 			NoteEditorName = NoteEditorName,
@@ -149,11 +170,12 @@ public class CoopBaseRealTime
 	{
 		get
 		{
+			// libg CoopBaseRealTime::encode/decode (@0x31d99c/0x31d9c6) = exactly 3 int32;
+			// the old fourth int was never read by the client.
 			List<byte> list = new List<byte>();
 			list.AddInt(BaseId);
 			list.AddInt(RemainingHp);
 			list.AddInt(RemainingDefenses);
-			list.AddInt(AttackCount);
 			return list.ToArray();
 		}
 	}
@@ -299,6 +321,7 @@ internal static class CoopMissionCatalog
 					LevelFile = npc.LevelFile ?? "",
 					State = 0,
 					RemainingHpPercent = 100,
+					MaxHp = defenses * 100,
 					SabotageCount = 0,
 					Note = "",
 					NoteEditorName = "",
