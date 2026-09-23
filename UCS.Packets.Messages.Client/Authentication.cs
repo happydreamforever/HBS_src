@@ -7,6 +7,7 @@ using UCS.Core.Settings;
 using UCS.Helpers.Binary;
 using UCS.Helpers.List;
 using UCS.Logic;
+using UCS.Logic.Clan;
 using UCS.Logic.Enums;
 using UCS.Logic.Manager;
 using UCS.Packets.Messages.Server;
@@ -211,6 +212,7 @@ internal class Authentication : Message
 			new OnlineProtectionTimeRunningOutMessage(Device).Send();
 			new CoopMissionDataMessage(Device).Send();
 			new CoopMissionConfigurationMessage(Device).Send();
+			AllianceManager.SendCoopOwnAttacks(Device);
 		}
 		else
 		{

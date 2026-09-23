@@ -70,6 +70,7 @@ internal class StartCoopMissionMessage : Message
 			{
 				Alliance = updated
 			}.Send();
+			AllianceManager.SendCoopOwnAttacks(member.Client);
 		}
 	}
 }

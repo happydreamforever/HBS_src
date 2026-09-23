@@ -32,9 +32,16 @@ internal class AttackCoopBaseMessage : Message
 			new AttackCoopBaseFailedMessage(Device) { Reason = 1 }.Send();
 			return;
 		}
+		if (AllianceManager.GetRemainingCoopAttacks(alliance.AllianceId, avatar.UserID) <= 0)
+		{
+			new AttackCoopBaseFailedMessage(Device) { Reason = 2 }.Send();
+			return;
+		}
 		Device.PlayerState = State.IN_BATTLE;
 		Device.PendingBattleTargetId = coopBase.BaseId;
 		Device.PendingBattleIsNpc = true;
+		AllianceManager.TryMarkCoopAttackUsed(alliance.AllianceId, avatar.UserID, out _);
+		AllianceManager.SendCoopOwnAttacks(Device);
 		Logger.Write($"[Alliance] AttackCoopBase player={avatar.UserID} alliance={alliance.AllianceId} base={CoopBaseIndex}");
 		new NpcDataMessage(Device)
 		{

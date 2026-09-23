@@ -6,6 +6,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UCS.Core;
 using UCS.Helpers.List;
+using UCS.Packets;
 
 namespace UCS.Logic.Clan;
 
@@ -392,10 +393,74 @@ public static class AllianceManager
 			alliance.CoopMission.MostStartedMissionId = config.MissionId;
 			alliance.CoopMission.TotalAmountOfStartedMissions++;
 			alliance.CoopMission.SummaryReported = false;
+			alliance.CoopMission.AttackedPlayerIds = new List<long>();
 			alliance.CoopMission.Bases = CoopMissionCatalog.CreateBases(config.MissionId);
 			Save();
 			return true;
 		}
+	}
+
+	public static int GetRemainingCoopAttacks(long allianceId, long playerId)
+	{
+		lock (_lock)
+		{
+			EnsureLoaded();
+			if (_alliances == null || !_alliances.TryGetValue(allianceId, out Alliance alliance))
+			{
+				return 0;
+			}
+			CoopMissionState mission = alliance.CoopMission;
+			if (mission == null || mission.MissionId < 0 || mission.State < 1)
+			{
+				return 0;
+			}
+			int now = (int)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+			if (mission.EndTime > 0 && mission.EndTime <= now)
+			{
+				return 0;
+			}
+			if (mission.AttackedPlayerIds != null && mission.AttackedPlayerIds.Contains(playerId))
+			{
+				return 0;
+			}
+			return 1;
+		}
+	}
+
+	public static bool TryMarkCoopAttackUsed(long allianceId, long playerId, out Alliance alliance)
+	{
+		lock (_lock)
+		{
+			EnsureLoaded();
+			alliance = null;
+			if (_alliances == null || !_alliances.TryGetValue(allianceId, out alliance))
+			{
+				return false;
+			}
+			alliance.CoopMission ??= new CoopMissionState();
+			alliance.CoopMission.AttackedPlayerIds ??= new List<long>();
+			if (!alliance.CoopMission.AttackedPlayerIds.Contains(playerId))
+			{
+				alliance.CoopMission.AttackedPlayerIds.Add(playerId);
+				Save();
+			}
+			return true;
+		}
+	}
+
+	public static void SendCoopOwnAttacks(Device device)
+	{
+		if (device?.Player?.Avatar == null)
+		{
+			return;
+		}
+		long allianceId = device.Player.Avatar.AllianceId;
+		long playerId = device.Player.Avatar.UserID;
+		int remaining = GetRemainingCoopAttacks(allianceId, playerId);
+		new UCS.Packets.Messages.Server.CoopOwnAttacksMessage(device)
+		{
+			RemainingAttacks = remaining
+		}.Send();
 	}
 
 	public static bool TryGetCoopBase(long allianceId, int baseIndex, out Alliance alliance, out CoopBase coopBase)

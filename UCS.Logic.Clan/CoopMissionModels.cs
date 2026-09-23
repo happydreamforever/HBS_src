@@ -207,6 +207,9 @@ public class CoopMissionState
 
 	public List<CoopBase> Bases = new List<CoopBase>();
 
+	// Players who have already spent their one attack on this operation.
+	public List<long> AttackedPlayerIds = new List<long>();
+
 	[JsonIgnore]
 	public int RemainingSecs => Math.Max(0, EndTime - (int)DateTimeOffset.UtcNow.ToUnixTimeSeconds());
 }
