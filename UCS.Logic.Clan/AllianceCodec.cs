@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UCS.Helpers.Binary;
 using UCS.Helpers.List;
@@ -106,19 +107,35 @@ public static class AllianceCodec
 	}
 
 
+	// The eleven ints of AllianceFullEntry, in the order AllianceFullEntry::decode reads
+	// them (libg 30.125: 0x316484..0x31653a).
+	internal static int[] FullEntrySlots(Alliance a)
+	{
+		CoopMissionState mission = a.CoopMission ?? new CoopMissionState();
+		return new[]
+		{
+			0,
+			0,
+			mission.StartedMissions,
+			0,
+			mission.LastStartedMissionId,
+			Math.Max(1, mission.TotalAmountOfStartedMissions),
+			0,
+			a.Score,
+			mission.MostStartedMissionId,
+			0,
+			0
+		};
+	}
+
 	// AllianceFullEntry::encode = header + description + 11 ints + chatFilter + members
 	public static void EncodeFullEntry(List<byte> d, Alliance a)
 	{
 		EncodeHeader(d, a);
 		d.AddString(a.AllianceDescription);
-		CoopMissionState mission = a.CoopMission ?? new CoopMissionState();
-		d.AddInt(mission.StartedMissions);
-		d.AddInt(mission.LastStartedMissionId);
-		d.AddInt(mission.MostStartedMissionId);
-		d.AddInt(mission.TotalAmountOfStartedMissions);
-		for (int i = 0; i < 7; i++)
+		foreach (int slot in FullEntrySlots(a))
 		{
-			d.AddInt(0);
+			d.AddInt(slot);
 		}
 		d.AddBool(a.ChatFilterOn);
 		d.AddInt(a.NumberOfMembers);

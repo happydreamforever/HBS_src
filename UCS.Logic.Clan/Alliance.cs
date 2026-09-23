@@ -358,6 +358,44 @@ public static class AllianceManager
 		return CoopMissionCatalog.GetConfigurations();
 	}
 
+	public static void PrepareCoopMissionForWire(long allianceId)
+	{
+		lock (_lock)
+		{
+			EnsureLoaded();
+			if (_alliances == null || !_alliances.TryGetValue(allianceId, out Alliance alliance))
+			{
+				return;
+			}
+			TryExpireCoopMission(alliance, save: true);
+		}
+	}
+
+	internal static bool TryExpireCoopMission(Alliance alliance, bool save)
+	{
+		CoopMissionState mission = alliance?.CoopMission;
+		if (mission == null || mission.MissionId < 0 || mission.State < 1)
+		{
+			return false;
+		}
+		int now = (int)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+		if (mission.EndTime > now)
+		{
+			return false;
+		}
+		mission.MissionId = -1;
+		mission.State = 0;
+		mission.StartTime = 0;
+		mission.EndTime = 0;
+		mission.Bases = new List<CoopBase>();
+		mission.AttackedPlayerIds = new List<long>();
+		if (save)
+		{
+			Save();
+		}
+		return true;
+	}
+
 	public static bool TryStartCoopMission(long allianceId, int missionId, out Alliance alliance, out string failureReason)
 	{
 		lock (_lock)
@@ -370,6 +408,7 @@ public static class AllianceManager
 				failureReason = "alliance_not_found";
 				return false;
 			}
+			TryExpireCoopMission(alliance, save: true);
 			CoopMissionConfiguration config = CoopMissionCatalog.GetConfiguration(missionId);
 			if (config == null)
 			{

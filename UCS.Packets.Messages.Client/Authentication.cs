@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Linq;
 using UCS.Core;
@@ -210,8 +211,23 @@ internal class Authentication : Message
 				SecondsUntilMaintenance = 259200
 			}.Send();
 			new OnlineProtectionTimeRunningOutMessage(Device).Send();
-			new CoopMissionDataMessage(Device).Send();
+			ClientAvatar avatar = player_level.Avatar;
+			if (avatar.EnableAlliance && avatar.AllianceId > 0L)
+			{
+				Alliance alliance = AllianceManager.Get(avatar.AllianceId);
+				if (alliance != null)
+				{
+					AllianceManager.PrepareCoopMissionForWire(avatar.AllianceId);
+					new AllianceDataMessage(Device)
+					{
+						Alliance = alliance
+					}.Send();
+					Logger.Write($"[Alliance] login coop gate player={avatar.UserID} role={avatar.AllianceRole} totalOps={Math.Max(1, alliance.CoopMission?.TotalAmountOfStartedMissions ?? 0)}");
+				}
+			}
+			// Client loads the operation catalog (MM+0x98) from 24353 before 24166 is applied.
 			new CoopMissionConfigurationMessage(Device).Send();
+			new CoopMissionDataMessage(Device).Send();
 			AllianceManager.SendCoopOwnAttacks(Device);
 		}
 		else

@@ -28,7 +28,9 @@ internal class CoopMissionDataMessage : Message
 	// never called, so 0 is fine.
 	internal override void Encode()
 	{
-		Alliance alliance = AllianceManager.Get(Device.Player.Avatar.AllianceId);
+		long allianceId = Device.Player.Avatar.AllianceId;
+		AllianceManager.PrepareCoopMissionForWire(allianceId);
+		Alliance alliance = AllianceManager.Get(allianceId);
 		CoopMissionState mission = alliance?.CoopMission;
 		if (mission == null || mission.MissionId < 0)
 		{
