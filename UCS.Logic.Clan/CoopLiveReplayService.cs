@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using Newtonsoft.Json.Linq;
 using UCS.Core;
+using UCS.Core.Network;
 using UCS.Packets;
 using UCS.Packets.Messages.Server;
 

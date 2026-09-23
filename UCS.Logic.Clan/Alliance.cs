@@ -5,6 +5,7 @@ using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UCS.Core;
+using UCS.Core.Network;
 using UCS.Helpers.List;
 using UCS.Packets;
 
