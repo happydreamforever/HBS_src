@@ -18,9 +18,13 @@ internal class CoopMissionDataMessage : Message
 	// service node type 9): the 6 header ints are copied to MessageManager+0x74/78/7c/80/
 	// 8c/90 — the embedded CoopState — and the trailer int to MM+0x94. Only three slots
 	// have gameplay readers:
-	//   int1 -> CoopState+0x00: live-attack marker; CoopMapScreen::openContextMenu
-	//          (@0x23c6a0) arms the "Base under attack!" flag when it is > 0. MUST be 0
-	//          while no attack is in flight — the old MissionId (1..24) blocked every base.
+	//   int1 -> CoopState+0x00: active mission id (1..24). CoopMapScreen::update only
+	//          enters the live-operation UI when this is > 0 and getSecondsLeft >= 1.
+	//          openContextMenu arms "under attack" only when int1>0 AND int3!=int4 on
+	//          a base; full-health bases keep int3==int4 so attacks stay allowed.
+	//   int2 -> CoopState+0x04: 0 while the operation is in progress. The server-side
+	//          State enum (1=active, 2=done) must NOT be copied here — int2!=0 makes
+	//          update treat the op as finished ("Operation over" / cooldown summary).
 	//   int4 -> CoopState+0x0c: epoch end time; CoopState::getSecondsLeft (@0x284b24)
 	//          computes this minus the client's global-time float.
 	//   int3 -> CoopState+0x08: consumed by CoopMapScreen::update as a change-detect
@@ -60,9 +64,10 @@ internal class CoopMissionDataMessage : Message
 		}
 		long userId = Device.Player.Avatar.UserID;
 		int wireEndTime = CoopClientTime.GetActiveMissionWireEndTime(userId, mission);
-		Logger.Write($"[Alliance] CoopMissionData(24166) alliance={allianceId} player={userId} mission={mission.MissionId} state={mission.State} destroyed={destroyed}/{mission.Bases?.Count ?? 0} wireEndTime={wireEndTime} clientNow={CoopClientTime.GetUnixTime(userId)} serverEndTime={mission.EndTime}");
-		Data.AddInt(0);
-		Data.AddInt(mission.State);
+		int wirePhase = mission.State == 1 ? 0 : mission.State;
+		Logger.Write($"[Alliance] CoopMissionData(24166) alliance={allianceId} player={userId} mission={mission.MissionId} state={mission.State} wirePhase={wirePhase} destroyed={destroyed}/{mission.Bases?.Count ?? 0} wireEndTime={wireEndTime} clientNow={CoopClientTime.GetUnixTime(userId)} serverEndTime={mission.EndTime}");
+		Data.AddInt(mission.MissionId);
+		Data.AddInt(wirePhase);
 		Data.AddInt(destroyed);
 		// int4 -> CoopState+0x0c: getSecondsLeft = EndTime - globalTime. EndTime must
 		// use the same clock as OwnHomeDataMessage (24101). wireEndTime=0 makes
