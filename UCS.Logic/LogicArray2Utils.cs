@@ -14,9 +14,11 @@ namespace UCS.Logic;
 //     so the rect at the closest position is returned without any cell check.
 internal static class LogicArray2Utils
 {
-    internal static bool FindClosestRect(int w, int h, int value, LogicArray2 grid, LogicVector2 point, LogicVector2 out_)
+    internal static bool FindClosestRect(int w, int h, int value, LogicArray2 grid, LogicVector2 point, ref LogicVector2 out_)
     {
-        if (grid == null || point == null || out_ == null)
+        // libg asserts grid/point/out pointers non-null (@0x2fa5cc..0x2fa5f8); LogicVector2 is a
+        // value type in this port, so only the grid reference can be null here.
+        if (grid == null)
             return false;
 
         if (grid.Height < h) // @0x2fa608
