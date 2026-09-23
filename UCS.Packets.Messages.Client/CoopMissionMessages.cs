@@ -20,13 +20,17 @@ internal class StartCoopMissionMessage : Message
 	internal override void Decode()
 	{
 		int length = (int)Reader.BaseStream.Length;
-		MissionId = Reader.ReadInt32();
-		// 14171 diagnostic: log everything the client actually sent. If the
-		// mission id is 0 or garbage, the trailing hex shows whether the real
-		// field sits after an extra leading int (e.g. a base tick).
+		int index = Reader.ReadInt32();
+		// libg sends a 0-BASED index into the 24353 configuration list, not our
+		// 1-based mission id: CoopMapScreen::hasEnoughIntelToStartMission (@0x23d4b4)
+		// bounds-checks this exact value against the config count and indexes
+		// configs[value], and startCoopMission (@0x23d3f4) stores the same raw
+		// value into the message field at +0x30. Device log: first card -> 0,
+		// fifth card -> 4. Map to missionId = index + 1.
+		MissionId = index + 1;
 		int rest = length - (int)Reader.BaseStream.Position;
 		byte[] tail = rest > 0 ? Reader.ReadBytes(rest) : new byte[0];
-		Logger.Write($"[Alliance] StartCoopMission(14171) payload: length={length}, missionId={MissionId}"
+		Logger.Write($"[Alliance] StartCoopMission(14171) payload: length={length}, configIndex={index} -> mission={MissionId}"
 			+ (rest > 0 ? ", trailingBytes=" + rest + ", trailing=" + BitConverter.ToString(tail) : ", no trailing bytes"));
 	}
 

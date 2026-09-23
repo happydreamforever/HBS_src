@@ -200,6 +200,14 @@ internal class MessageFactory
 			{
 				14312,
 				typeof(WriteCoopBaseNoteMessage)
+			},
+			{
+				15004,
+				typeof(CoopRequestLiveReplayMessage)
+			},
+			{
+				15005,
+				typeof(CoopStopLiveReplayMessage)
 			}
 		};
 		if (Convert.ToBoolean(ConfigurationManager.AppSettings["startDebugCommand"]))
