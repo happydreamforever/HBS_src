@@ -65,7 +65,9 @@ internal class StartCoopMissionMessage : Message
 		Logger.Write($"[Alliance] StartCoopMission alliance={updated.AllianceId} mission={MissionId}");
 		foreach (Level member in ResourcesManager.GetOnlineAllianceMembers(updated.AllianceId))
 		{
+			new CoopMissionConfigurationMessage(member.Client).Send();
 			new CoopMissionDataMessage(member.Client).Send();
+			updated.RefreshCoopAttackStatus();
 			new AllianceDataMessage(member.Client)
 			{
 				Alliance = updated

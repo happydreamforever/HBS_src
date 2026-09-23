@@ -18,7 +18,9 @@ internal class AllianceDataMessage : Message
 	internal override void Encode()
 	{
 		Alliance a = Alliance ?? new Alliance { AllianceId = Device.Player.Avatar.AllianceId, AllianceName = Device.Player.Avatar.AllianceName };
+		AllianceManager.PrepareCoopMissionForWire(a.AllianceId);
 		a.RefreshMemberStats();
+		a.RefreshCoopAttackStatus();
 		AllianceCodec.EncodeFullEntry(Data, a);
 	}
 }

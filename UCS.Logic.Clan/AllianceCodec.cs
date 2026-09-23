@@ -49,31 +49,8 @@ public static class AllianceCodec
 		d.AddInt(0);                                  // +0x34 list2 count
 	}
 
-	// AllianceMemberEntry::encode (verified against libg.so ARM at 0x31735C).
-	// Wire order from disassembly:
-	//  1: writeLogicLong(stream, struct[0])  — avatarId (LogicLong = 8B)
-	//  2: writeString(stream, struct[2])     — facebookId
-	//  3: writeString(stream, struct[3])     — name
-	//  4: writeInt(stream, struct[4])        — score
-	//  5: writeInt(stream, struct[5])        — level
-	//  6: writeInt(stream, struct[6])        — role
-	//  7: writeInt(stream, struct[9])        — +36
-	//  8: writeInt(stream, struct[10])       — +40
-	//  9: writeBool(stream, struct[12] byte) — +48
-	// 10: writeInt(stream, struct[13])       — +52
-	// 11: writeInt(stream, struct[16])       — +64
-	// 12: writeInt(stream, struct[17])       — +68
-	// 13: conditional: if struct[1]!=0 writeBool(1)+writeLogicLong(struct[1])
-	//     else writeBool(0) (no facebook LogicLong)
-	// 14: writeInt(stream, struct[7])        — +28
-	// 15: writeInt(stream, struct[8])        — +32
-	//
-	// CRITICAL: avatarId MUST be 8 bytes (high+low), not 4. The client's
-	// decode reads it as readLogicLong (8B). If we send only 4B, the client
-	// reads 4B of the facebookId string length as the low half of avatarId,
-	// then reads the name string length as the high half — producing a huge
-	// name length that causes std::bad_alloc when the client tries to allocate
-	// memory for the name string. This is the cause of the crash.
+	// AllianceMemberEntry::encode — matches AllianceMemberEntry::decode (libg 30.125,
+	// 0x317410) slot for slot.
 	public static void EncodeMember(List<byte> d, AllianceMember m)
 	{
 		int score = m.Score;
@@ -84,26 +61,21 @@ public static class AllianceCodec
 		AddInt32(d, (int)m.AvatarId);
 		d.AddString("");                   // facebookId (empty)
 		d.AddString(m.Name ?? "");         // name
-		d.AddInt(m.Role);                  // +16 role
-		d.AddInt(level);                   // +20 level
-		d.AddInt(score);                   // +24 score
-		d.AddInt(0);                       // +36
-		d.AddInt(0);                       // +40
-		d.AddBool(false);                  // +48
-		d.AddInt(0);                       // +52
-		d.AddInt(0);                       // +64
-		d.AddInt(0);                       // +68
-		// Conditional facebook LogicLong: ALWAYS send (1) + zero LogicLong.
-		// If we send bool(false), the client's decode skips the LogicLong and
-		// leaves the badge field as a null pointer. When the user clicks the
-		// member, the client tries to access member->badge->... and crashes
-		// at offset +4 (badge pointer + some field). By sending bool(true) +
-		// a zero LogicLong, the client creates a non-null badge object.
-		d.AddBool(true);                   // conditional: facebook LogicLong IS present
-		AddInt32(d, 0);                   // badge HIGH
-		AddInt32(d, 0);                   // badge LOW
-		d.AddInt(0);                       // +28
-		d.AddInt(0);                       // +32
+		d.AddInt(m.Role);                  // +0x10 role
+		d.AddInt(level);                   // +0x14 expLevel
+		d.AddInt(score);                   // +0x18 score
+		d.AddInt(0);                       // +0x24 order
+		d.AddInt(0);                       // +0x28 previousOrder
+		d.AddBool(false);                  // +0x30 newMember
+		d.AddInt(0);                       // +0x34 collectedIntel
+		d.AddInt(0);                       // +0x40 numberOnePosCounter
+		d.AddInt(m.CoopAttackStatus);      // +0x44 coopAttackStatus (1 = attack left)
+		// Conditional homeId LogicLong: ALWAYS send (1) + zero LogicLong.
+		d.AddBool(true);
+		AddInt32(d, 0);                    // homeId HIGH
+		AddInt32(d, 0);                    // homeId LOW
+		d.AddInt(0);                       // +0x1c megaCrabScore
+		d.AddInt(0);                       // +0x20 megaCrabEventIndex
 	}
 
 

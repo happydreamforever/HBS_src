@@ -7,6 +7,7 @@ using Newtonsoft.Json.Linq;
 using UCS.Core;
 using UCS.Core.Network;
 using UCS.Helpers.List;
+using UCS.Logic;
 using UCS.Packets;
 
 namespace UCS.Logic.Clan;
@@ -18,6 +19,10 @@ public class AllianceMember
 	public int Role = 1;   // 1 MEMBER, 2 LEADER, 3 OFFICER, 4 COLEADER
 	public int Score;
 	public int Level;
+
+	// AllianceMemberEntry+0x44 (coopAttackStatus). Filled before 24301 encode.
+	[JsonIgnore]
+	public int CoopAttackStatus;
 }
 
 public class Alliance
@@ -45,6 +50,14 @@ public class Alliance
 
 	// Refresh Level and Score for all members from in-memory player data.
 	// Call before encoding to ensure fresh stats.
+	public void RefreshCoopAttackStatus()
+	{
+		foreach (AllianceMember m in Members)
+		{
+			m.CoopAttackStatus = AllianceManager.GetRemainingCoopAttacks(AllianceId, m.AvatarId);
+		}
+	}
+
 	public void RefreshMemberStats()
 	{
 		foreach (AllianceMember m in Members.ToList())
@@ -368,6 +381,41 @@ public static class AllianceManager
 				return;
 			}
 			TryExpireCoopMission(alliance, save: true);
+			EnsureCoopAttackQuotaFresh(alliance, save: true);
+		}
+	}
+
+	internal static void EnsureCoopAttackQuotaFresh(Alliance alliance, bool save)
+	{
+		CoopMissionState mission = alliance?.CoopMission;
+		if (mission == null || mission.MissionId < 0 || mission.State < 1)
+		{
+			return;
+		}
+		if (mission.Bases == null || mission.Bases.Count == 0)
+		{
+			return;
+		}
+		bool anyProgress = false;
+		foreach (CoopBase baseState in mission.Bases)
+		{
+			if (baseState == null)
+			{
+				continue;
+			}
+			if (baseState.AttackCount > 0 || baseState.State != 0 || baseState.RemainingHpPercent < 100)
+			{
+				anyProgress = true;
+				break;
+			}
+		}
+		if (!anyProgress && mission.AttackedPlayerIds != null && mission.AttackedPlayerIds.Count > 0)
+		{
+			mission.AttackedPlayerIds.Clear();
+			if (save)
+			{
+				Save();
+			}
 		}
 	}
 
@@ -494,9 +542,12 @@ public static class AllianceManager
 		{
 			return;
 		}
-		long allianceId = device.Player.Avatar.AllianceId;
-		long playerId = device.Player.Avatar.UserID;
+		ClientAvatar avatar = device.Player.Avatar;
+		long allianceId = avatar.AllianceId;
+		long playerId = avatar.UserID;
+		PrepareCoopMissionForWire(allianceId);
 		int remaining = GetRemainingCoopAttacks(allianceId, playerId);
+		Logger.Write($"[Alliance] CoopOwnAttacks(24172) player={playerId} alliance={allianceId} remaining={remaining} mission={Get(allianceId)?.CoopMission?.MissionId ?? -1}");
 		new UCS.Packets.Messages.Server.CoopOwnAttacksMessage(device)
 		{
 			RemainingAttacks = remaining
