@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UCS.Core;
 using UCS.Helpers.List;
@@ -26,7 +27,11 @@ internal class CoopMissionDataMessage : Message
 	//          start time, not server State.
 	//   int3 -> CoopState+0x08: destroyed-base change counter.
 	//   int4 -> CoopState+0x0c: epoch end on the 24101 clock; getSecondsLeft =
-	//          int4 - globalTime (@0x284b24).
+	//          int4 - globalTime (@0x284b24). CoopClientTime maps the REAL
+	//          remaining window onto the recipient's clock so the countdown
+	//          reaches 0 — while it is > 0 the client keeps the live-operation
+	//          view (createMission @0x23a79a returns without building the
+	//          operation cards, so no START then is correct behavior).
 	//   trailer -> MM+0x94: mission id; isCurrentMission @0x284b18 matches this
 	//          against the requested mission before newCoopMissionStarted runs.
 	internal override void Encode()
@@ -64,7 +69,8 @@ internal class CoopMissionDataMessage : Message
 		int clientNow = CoopClientTime.GetUnixTime(userId);
 		int wireStartTime = CoopClientTime.GetActiveMissionWireStartTime(userId, mission);
 		int wireEndTime = CoopClientTime.GetActiveMissionWireEndTime(userId, mission);
-		Logger.Write($"[Alliance] CoopMissionData(24166) alliance={allianceId} player={userId} mission={mission.MissionId} state={mission.State} destroyed={destroyed}/{mission.Bases?.Count ?? 0} wireStart={wireStartTime} wireEndTime={wireEndTime} clientNow={clientNow} serverEndTime={mission.EndTime}");
+		int remaining = mission.EndTime > 0 ? mission.EndTime - (int)DateTimeOffset.UtcNow.ToUnixTimeSeconds() : 0;
+		Logger.Write($"[Alliance] CoopMissionData(24166) alliance={allianceId} player={userId} mission={mission.MissionId} state={mission.State} destroyed={destroyed}/{mission.Bases?.Count ?? 0} wireStart={wireStartTime} wireEndTime={wireEndTime} clientNow={clientNow} serverEndTime={mission.EndTime} remaining={remaining}s");
 		Data.AddInt(mission.MissionId);
 		Data.AddInt(wireStartTime);
 		Data.AddInt(destroyed);
