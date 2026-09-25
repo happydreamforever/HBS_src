@@ -132,7 +132,8 @@ public class HomeBaseManager
 
 	// Decrement all production/construction countdown timer fields in jsonObject["buildings"]
 	// by elapsedSeconds. Timer values are seconds-remaining (never negative).
-	// Fields ticked: const_t, prot_t, artifact_prod.t, proto_prod.t, artifact.s, unit_prod[].t
+	// Fields ticked: const_t, res_time, prot_t, artifact_prod.t, proto_prod.t, artifact.s,
+	// unit_prod[].t, unit_upg.t
 	private void TickTimers(int elapsedSeconds)
 	{
 		if (elapsedSeconds <= 0) return;
@@ -170,6 +171,20 @@ public class HomeBaseManager
 				{
 					b["const_t"] = v;
 				}
+			}
+
+			// Resource production countdown (mines/quarries/residences).
+			// res_time is seconds REMAINING until the building's storage is FULL
+			// (0 = full). The client seeds its production timer from this field on
+			// every home load (libg LogicResourceProductionComponent::load:
+			// remaining = min(res_time, maxTime)) and every battle return rebuilds
+			// the home level from a fresh 24101 — so a frozen res_time made the
+			// displayed amount/time snap back to the snapshot on every battle.
+			// Ticking it here keeps the JSON current, matching the other fields.
+			if (b["res_time"] != null)
+			{
+				int v = b.Value<int>("res_time");
+				if (v > 0) b["res_time"] = Math.Max(0, v - elapsedSeconds);
 			}
 
 			// Protection / placed-prototype duration timer

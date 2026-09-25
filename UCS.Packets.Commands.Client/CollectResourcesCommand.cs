@@ -1,11 +1,15 @@
+using System;
+using Newtonsoft.Json.Linq;
 using UCS.Core;
+using UCS.Files.CSV_Logic;
+using UCS.Logic;
 using UCS.Helpers.Binary;
 
 namespace UCS.Packets.Commands.Client;
 
 internal class CollectResourcesCommand : Command
 {
-	internal int BuildingIndex;
+	internal int GameObjectID;
 
 	internal int CommandEndValue;
 
@@ -16,13 +20,123 @@ internal class CollectResourcesCommand : Command
 
 	internal override void Decode()
 	{
-		BuildingIndex = Reader.ReadInt32();
+		GameObjectID = Reader.ReadInt32();
 		CommandEndValue = Reader.ReadInt32();
 	}
 
+	// Client wire (libg LogicCollectResourcesCommand @0x2af758, type 506):
+	// one int, the GameObject id resolved via
+	// LogicGameObjectManager::getGameObjectByID. Home buildings use the same id
+	// space as MoveBuildingCommand: 500000000 + index into
+	// jsonObject["buildings"]. On collect the client grants the resources
+	// locally and restarts the production timer (mine emptied, refills over
+	// maxTime); the server must mirror both or the next 24101 un-collects.
 	internal override void Process()
 	{
-		Logger.WriteDebug($"BuildingIndex -> {BuildingIndex}");
-		Logger.WriteDebug($"CommandEndValue -> {CommandEndValue}");
+		if (GameObjectID < 500000000 || GameObjectID >= 501000000)
+		{
+			Logger.Write($"[Collect] Bad GameObject id {GameObjectID}");
+			return;
+		}
+		int index = GameObjectID - 500000000;
+		JObject home = Device.Player.homeBaseManager.jsonObject;
+		JArray buildings = (JArray)home["buildings"];
+		if (index >= buildings.Count)
+		{
+			Logger.Write($"[Collect] GameObject id {GameObjectID} out of range ({buildings.Count} buildings)");
+			return;
+		}
+		JObject building = (JObject)buildings[index];
+		int globalId = building.Value<int>("data");
+		Buildings data = CSVManager.Tables.GetWithGlobalID(globalId) as Buildings;
+		if (data == null || !data.IsResourceProduction())
+		{
+			return;
+		}
+
+		int slot;
+		switch (data.ProducesResource)
+		{
+			case "Resource1": slot = 1; break; // Gold
+			case "Resource2": slot = 2; break; // Wood
+			case "Resource3": slot = 3; break; // Stone
+			case "Resource4": slot = 4; break; // Iron
+			default: return;
+		}
+
+		int levelCount = Math.Min(data.ResourcePerHour.Length, data.ResourceMax.Length);
+		if (levelCount == 0)
+		{
+			return;
+		}
+		int level = building.Value<int>("lvl");
+		if (level >= levelCount)
+		{
+			level = levelCount - 1;
+		}
+		int rate = data.ResourcePerHour[level];
+		int max = data.ResourceMax[level];
+		if (rate <= 0 || max <= 0)
+		{
+			return;
+		}
+
+		// Client math (libg): maxTime = 3600*max/rate, stored amount =
+		// rate*(maxTime-remaining)/3600 with remaining = res_time. Missing or
+		// 0 res_time means the storage is full.
+		int maxTime = (int)((long)max * 3600L / rate);
+		int remaining = Math.Max(0, Math.Min(building.Value<int?>("res_time") ?? 0, maxTime));
+		int stored = (int)((long)rate * (maxTime - remaining) / 3600L);
+
+		ClientAvatar avatar = Device.Player.Avatar;
+		int current = GetResource(avatar, slot);
+		int cap = GetCap(avatar, slot);
+		int amount = stored;
+		if (cap > 0 && current + amount > cap)
+		{
+			amount = Math.Max(0, cap - current);
+		}
+		if (amount > 0)
+		{
+			SetResource(avatar, slot, current + amount);
+		}
+
+		// Mine emptied, starts refilling — mirrors the client's restartTimer.
+		building["res_time"] = maxTime;
+		Device.Player.homeBaseManager.ProcessAndSave();
+		Logger.Write($"[Collect] Player {avatar.UserID} collected {amount}/{stored} {data.ProducesResource} from building #{index} (gid {globalId}, lvl {level})");
+	}
+
+	private static int GetResource(ClientAvatar avatar, int slot)
+	{
+		switch (slot)
+		{
+			case 1: return avatar.Resource_Resource1;
+			case 2: return avatar.Resource_Resource2;
+			case 3: return avatar.Resource_Resource3;
+			default: return avatar.Resource_Resource4;
+		}
+	}
+
+	private static int GetCap(ClientAvatar avatar, int slot)
+	{
+		switch (slot)
+		{
+			case 1: return avatar.Cap_Resource1;
+			case 2: return avatar.Cap_Resource2;
+			case 3: return avatar.Cap_Resource3;
+			default: return avatar.Cap_Resource4;
+		}
+	}
+
+	private static void SetResource(ClientAvatar avatar, int slot, int value)
+	{
+		switch (slot)
+		{
+			case 1: avatar.Resource_Resource1 = value; break;
+			case 2: avatar.Resource_Resource2 = value; break;
+			case 3: avatar.Resource_Resource3 = value; break;
+			default: avatar.Resource_Resource4 = value; break;
+		}
 	}
 }
