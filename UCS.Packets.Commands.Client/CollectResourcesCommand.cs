@@ -38,6 +38,17 @@ internal class CollectResourcesCommand : Command
 			Logger.Write($"[Collect] Bad GameObject id {GameObjectID}");
 			return;
 		}
+
+		// Tick the home JSON to NOW before reading anything. The client's
+		// production countdown runs continuously (60 subticks/s) from the value
+		// seeded by the last 24101, but the server's res_time only advances when
+		// ProcessHomeBase() happens to run (24101 sends and the 60 s SaveHBSimple
+		// timer). Computing from the stale value made the credited amount trail
+		// the client UI by rate*staleSeconds/3600 — 1 to 3 units right after a
+		// tick. ProcessHomeBase also rebuilds the buildings array (prunes
+		// hb_del), so resolve the index only after it has run.
+		Device.Player.homeBaseManager.ProcessHomeBase();
+
 		int index = GameObjectID - 500000000;
 		JObject home = Device.Player.homeBaseManager.jsonObject;
 		JArray buildings = (JArray)home["buildings"];
@@ -82,8 +93,8 @@ internal class CollectResourcesCommand : Command
 		}
 
 		// Client math (libg): maxTime = 3600*max/rate, stored amount =
-		// rate*(maxTime-remaining)/3600 with remaining = res_time. Missing or
-		// 0 res_time means the storage is full.
+		// rate*(maxTime-remaining)/3600 with remaining = res_time (now current,
+		// after the tick above). Missing or 0 res_time means full storage.
 		int maxTime = (int)((long)max * 3600L / rate);
 		int remaining = Math.Max(0, Math.Min(building.Value<int?>("res_time") ?? 0, maxTime));
 		int stored = (int)((long)rate * (maxTime - remaining) / 3600L);
@@ -102,8 +113,11 @@ internal class CollectResourcesCommand : Command
 		}
 
 		// Mine emptied, starts refilling — mirrors the client's restartTimer.
+		// SaveHomeBase, not ProcessAndSave: hbLastSave was refreshed by the
+		// ProcessHomeBase() above, so a trailing tick would only nibble the
+		// fresh maxTime.
 		building["res_time"] = maxTime;
-		Device.Player.homeBaseManager.ProcessAndSave();
+		Device.Player.homeBaseManager.SaveHomeBase();
 		Logger.Write($"[Collect] Player {avatar.UserID} collected {amount}/{stored} {data.ProducesResource} from building #{index} (gid {globalId}, lvl {level})");
 	}
 
