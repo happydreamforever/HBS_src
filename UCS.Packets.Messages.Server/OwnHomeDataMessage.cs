@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using Newtonsoft.Json.Linq;
 using UCS.Core;
 using UCS.Helpers.List;
+using UCS.Files.CSV_Logic;
+using UCS.Logic;
 using UCS.Logic.Clan;
 using UCS.Logic.Enums;
 using UCS.Logic.Manager;
@@ -39,7 +42,9 @@ internal class OwnHomeDataMessage : Message
 	internal override void Encode()
 	{
 		EnsureHammermanTestPlayerEligibility();
+		long previousSaveStamp = Device.Player.homeBaseManager.jsonObject.Value<long?>("hbLastSave") ?? 0L;
 		Device.Player.homeBaseManager.ProcessHomeBase();
+		LogResSyncDiagnostics(previousSaveStamp);
 		Data.AddInt(0);
 		Device.Player.Avatar.CalculateAvatarExp();
 		Device.Player.Avatar.refreshBoatUnitDisplay();
@@ -64,6 +69,54 @@ internal class OwnHomeDataMessage : Message
 	private int GetClientUnixTime()
 	{
 		return CoopClientTime.GetUnixTime(Device.Player.Avatar.UserID);
+	}
+
+	// [ResSync] diagnostics: one console line per 24101 with exactly the numbers the
+	// client rebuilds its production timers from. Compare the line BEFORE a battle
+	// with the one AFTER it: every res_time must drop by (roughly) the wall-clock
+	// seconds between the two sends. If it does but the device still snaps back, the
+	// device runs a stale client/apk; if it does not, the tick is not running in
+	// this server build. Producers whose res_time field is missing are counted
+	// separately — the client seeds those as EMPTY (libg 0x30b030: absent key ->
+	// remaining = maxTime), so they must never be credited as full.
+	private void LogResSyncDiagnostics(long previousSaveStamp)
+	{
+		ClientAvatar avatar = Device.Player.Avatar;
+		StringBuilder line = new StringBuilder();
+		line.Append("[ResSync] 24101 uid=").Append(avatar.UserID)
+			.Append(" tick=").Append(TimeManager.getLocalTimeStamp() - previousSaveStamp).Append('s')
+			.Append(" wallet=")
+			.Append(avatar.Resource_Resource1).Append('/')
+			.Append(avatar.Resource_Resource2).Append('/')
+			.Append(avatar.Resource_Resource3).Append('/')
+			.Append(avatar.Resource_Resource4)
+			.Append(" res_time:");
+		int missing = 0;
+		foreach (JToken token in Device.Player.homeBaseManager.jsonObject["buildings"]!)
+		{
+			if (token is not JObject building)
+			{
+				continue;
+			}
+			int? resTime = building.Value<int?>("res_time");
+			if (resTime != null)
+			{
+				line.Append(' ').Append(building.Value<int>("data"))
+					.Append("/L").Append(building.Value<int?>("lvl") ?? 0)
+					.Append(':').Append(resTime.Value);
+				continue;
+			}
+			Buildings row = CSVManager.Tables.GetWithGlobalID(building.Value<int>("data")) as Buildings;
+			if (row != null && row.IsResourceProduction())
+			{
+				missing++;
+			}
+		}
+		if (missing > 0)
+		{
+			line.Append(" | missing=").Append(missing);
+		}
+		Logger.Write(line.ToString());
 	}
 
 	private void EnsureHammermanTestPlayerEligibility()
