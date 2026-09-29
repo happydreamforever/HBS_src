@@ -161,8 +161,9 @@ internal class OwnHomeDataMessage : Message
 
 	// Res-sync diagnostics: ONE read-only console line per 24101 (login and
 	// every battle return). Shows how many seconds the tick just applied, the
-	// wallet, and every producer's res_time countdown as it goes out on the
-	// wire. Nothing here modifies state. Reading a value with Value<int?>("res_time")
+	// wallet, and every producer's res_time countdown together with the stored
+	// amount it represents (what the mine shows on screen). Nothing here
+	// modifies state. Reading a value with Value<int?>("res_time")
 	// returns null when the key is absent — logged as "no-res_time".
 	private void LogResSyncDiagnostics(long previousSaveStamp)
 	{
@@ -189,15 +190,32 @@ internal class OwnHomeDataMessage : Message
 					}
 					int level = building.Value<int?>("lvl") ?? 0;
 					int? remaining = building.Value<int?>("res_time");
-					if (remaining.HasValue)
+
+					// Same math as CollectResourcesCommand: maxTime = 3600*max/rate,
+					// stored = rate*(maxTime-remaining)/3600. Absent res_time reads
+					// as 0 there (= full mine), so the amount shown mirrors what a
+					// collect would credit right now.
+					string timerText = remaining.HasValue ? remaining.Value + "s" : "no-res_time";
+					string amountText = "-";
+					int levelCount = Math.Min(data.ResourcePerHour.Length, data.ResourceMax.Length);
+					if (levelCount > 0)
 					{
-						producers.Add($"#{i}:gid{globalId}/L{level}:{remaining.Value}");
+						int clampedLevel = Math.Min(level, levelCount - 1);
+						int rate = data.ResourcePerHour[clampedLevel];
+						int max = data.ResourceMax[clampedLevel];
+						if (rate > 0 && max > 0)
+						{
+							int maxTime = (int)((long)max * 3600L / rate);
+							int rem = Math.Max(0, Math.Min(remaining ?? 0, maxTime));
+							int stored = (int)((long)rate * (maxTime - rem) / 3600L);
+							amountText = stored + "/" + max;
+						}
 					}
-					else
+					if (!remaining.HasValue)
 					{
 						missing++;
-						producers.Add($"#{i}:gid{globalId}/L{level}:no-res_time");
 					}
+					producers.Add($"#{i}:gid{globalId}/L{level}:t={timerText} a={amountText}");
 				}
 			}
 
