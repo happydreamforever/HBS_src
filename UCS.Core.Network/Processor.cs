@@ -25,12 +25,8 @@ internal static class Processor
 			}
 			Message.Process();
 		}
-		catch (Exception ex)
+		catch (Exception)
 		{
-			// A throw inside Encode() used to vanish silently - the client then waits
-			// forever for a message that never arrives (e.g. 24101 -> stuck at the
-			// loading screen with no server-side trace of why).
-			Logger.WriteError($"{Message.GetType().ToString()} ({Message.Identifier}) failed to send: {ex}");
 		}
 	}
 
