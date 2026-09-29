@@ -42,6 +42,7 @@ internal class OwnHomeDataMessage : Message
 		long previousSaveStamp = Device.Player.homeBaseManager.jsonObject.Value<long?>("hbLastSave") ?? 0L;
 		Device.Player.homeBaseManager.ProcessHomeBase();
 		LogResSyncDiagnostics(previousSaveStamp);
+		PinProducerStamps();
 		Data.AddInt(0);
 		Device.Player.Avatar.CalculateAvatarExp();
 		Device.Player.Avatar.refreshBoatUnitDisplay();
@@ -224,6 +225,29 @@ internal class OwnHomeDataMessage : Message
 		catch (Exception)
 		{
 			// Diagnostics must never break the login message.
+		}
+	}
+
+	// The integer res_time serialized into this message is exactly true "now"
+	// (ProcessHomeBase just ticked to now). Pin res_stamp_ms so the precise
+	// remaining stays recoverable afterwards; the client re-seeds its own
+	// countdown from the same integer at roughly this instant, so both sides
+	// restart from the same reference. Only buildings that carry res_time
+	// (producers) get a stamp.
+	private void PinProducerStamps()
+	{
+		JArray buildings = Device.Player.homeBaseManager.jsonObject?["buildings"] as JArray;
+		if (buildings == null)
+		{
+			return;
+		}
+		long nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+		for (int i = 0; i < buildings.Count; i++)
+		{
+			if (buildings[i] is JObject building && building["res_time"] != null)
+			{
+				building["res_stamp_ms"] = nowMs;
+			}
 		}
 	}
 

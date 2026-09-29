@@ -184,7 +184,20 @@ public class HomeBaseManager
 			if (b["res_time"] != null)
 			{
 				int v = b.Value<int>("res_time");
-				if (v > 0) b["res_time"] = Math.Max(0, v - elapsedSeconds);
+				if (v > 0)
+				{
+					int decremented = Math.Max(0, v - elapsedSeconds);
+					b["res_time"] = decremented;
+					// res_stamp_ms pins the wall-clock instant res_time was exactly
+					// true; the sub-second remainder the integer field cannot store
+					// lives in (now - stamp). Advance it by exactly the seconds
+					// removed so the pair stays consistent (see try_16).
+					long stamp = b.Value<long?>("res_stamp_ms") ?? 0L;
+					if (stamp > 0L)
+					{
+						b["res_stamp_ms"] = stamp + (long)(v - decremented) * 1000L;
+					}
+				}
 			}
 
 			// Protection / placed-prototype duration timer

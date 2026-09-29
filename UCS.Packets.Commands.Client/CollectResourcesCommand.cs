@@ -97,7 +97,32 @@ internal class CollectResourcesCommand : Command
 		// after the tick above). Missing or 0 res_time means full storage.
 		int maxTime = (int)((long)max * 3600L / rate);
 		int remaining = Math.Max(0, Math.Min(building.Value<int?>("res_time") ?? 0, maxTime));
-		int stored = (int)((long)rate * (maxTime - remaining) / 3600L);
+
+		// The integer res_time math overcounts elapsed by up to a second
+		// (truncated hbLastSave stamps + whole-second decrements), while the
+		// client counts continuously in subticks tap-to-tap — right after a
+		// collect rate*elapsed sits on an integer boundary, so the floors
+		// split by exactly 1 (device log 2026-09-29: server 10 / client 9).
+		// res_stamp_ms pins the instant res_time was exact (written by
+		// TickTimers, collects, and every 24101 send); with it the precise
+		// remaining is res_time*1000 - (nowMs - stampMs). Fallback to the
+		// integer math only when the stamp is absent (pre-fix saves).
+		long nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+		long stampMs = building.Value<long?>("res_stamp_ms") ?? 0L;
+		long producedMs;
+		string producedSource;
+		if (stampMs > 0L)
+		{
+			long remainingMs = Math.Max(0L, (long)remaining * 1000L - (nowMs - stampMs));
+			producedMs = Math.Max(0L, (long)maxTime * 1000L - remainingMs);
+			producedSource = "stamp";
+		}
+		else
+		{
+			producedMs = (long)(maxTime - remaining) * 1000L;
+			producedSource = "res_time";
+		}
+		int stored = (int)((long)rate * producedMs / 3600000L);
 
 		ClientAvatar avatar = Device.Player.Avatar;
 		int current = GetResource(avatar, slot);
@@ -117,8 +142,9 @@ internal class CollectResourcesCommand : Command
 		// ProcessHomeBase() above, so a trailing tick would only nibble the
 		// fresh maxTime.
 		building["res_time"] = maxTime;
+		building["res_stamp_ms"] = nowMs;
 		Device.Player.homeBaseManager.SaveHomeBase();
-		Logger.Write($"[Collect] Player {avatar.UserID} collected {amount}/{stored} {data.ProducesResource} from building #{index} (gid {globalId}, lvl {level}) | rate={rate}/h max={max} maxTime={maxTime}s res_time={remaining}s->{maxTime}s wallet={current}->{current + amount}(cap {cap})");
+		Logger.Write($"[Collect] Player {avatar.UserID} collected {amount}/{stored} {data.ProducesResource} from building #{index} (gid {globalId}, lvl {level}) | rate={rate}/h max={max} maxTime={maxTime}s res_time={remaining}s->{maxTime}s producedMs={producedMs}({producedSource}) wallet={current}->{current + amount}(cap {cap})");
 	}
 
 	private static int GetResource(ClientAvatar avatar, int slot)
