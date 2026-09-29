@@ -118,7 +118,7 @@ internal class CollectResourcesCommand : Command
 		// fresh maxTime.
 		building["res_time"] = maxTime;
 		Device.Player.homeBaseManager.SaveHomeBase();
-		Logger.Write($"[Collect] Player {avatar.UserID} collected {amount}/{stored} {data.ProducesResource} from building #{index} (gid {globalId}, lvl {level})");
+		Logger.Write($"[Collect] Player {avatar.UserID} collected {amount}/{stored} {data.ProducesResource} from building #{index} (gid {globalId}, lvl {level}) | rate={rate}/h max={max} maxTime={maxTime}s res_time={remaining}s->{maxTime}s wallet={current}->{current + amount}(cap {cap})");
 	}
 
 	private static int GetResource(ClientAvatar avatar, int slot)
