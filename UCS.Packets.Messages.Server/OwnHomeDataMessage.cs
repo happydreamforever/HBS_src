@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using Newtonsoft.Json.Linq;
@@ -41,9 +40,8 @@ internal class OwnHomeDataMessage : Message
 	{
 		EnsureHammermanTestPlayerEligibility();
 		long previousSaveStamp = Device.Player.homeBaseManager.jsonObject.Value<long?>("hbLastSave") ?? 0L;
-		Dictionary<string, string> producersBeforeTick = SnapshotProducerTimers();
 		Device.Player.homeBaseManager.ProcessHomeBase();
-		LogResSyncDiagnostics(previousSaveStamp, producersBeforeTick);
+		LogResSyncDiagnostics(previousSaveStamp);
 		Data.AddInt(0);
 		Device.Player.Avatar.CalculateAvatarExp();
 		Device.Player.Avatar.refreshBoatUnitDisplay();
@@ -161,16 +159,12 @@ internal class OwnHomeDataMessage : Message
 		}
 	}
 
-	// Res-sync diagnostics: ONE console line per 24101 (login and every
-	// battle return). Shows how many seconds the tick just applied, the wallet
-	// compared to the PREVIOUS 24101 (battle loot / collects / spending show
-	// up there), and every producer's res_time countdown before->after the
-	// tick. Value<int?>("res_time") returns null when the key is absent —
-	// logged as "no-res_time". The only write is the in-memory last-seen
-	// wallet used for the prev->after comparison.
-	private static readonly ConcurrentDictionary<long, int[]> LastSeenWallet = new ConcurrentDictionary<long, int[]>();
-
-	private void LogResSyncDiagnostics(long previousSaveStamp, Dictionary<string, string> producersBeforeTick)
+	// Res-sync diagnostics: ONE read-only console line per 24101 (login and
+	// every battle return). Shows how many seconds the tick just applied, the
+	// wallet, and every producer's res_time countdown as it goes out on the
+	// wire. Nothing here modifies state. Reading a value with Value<int?>("res_time")
+	// returns null when the key is absent — logged as "no-res_time".
+	private void LogResSyncDiagnostics(long previousSaveStamp)
 	{
 		try
 		{
@@ -194,67 +188,25 @@ internal class OwnHomeDataMessage : Message
 						continue;
 					}
 					int level = building.Value<int?>("lvl") ?? 0;
-					string beforeText = producersBeforeTick.TryGetValue(i + ":" + globalId, out string beforeValue) ? beforeValue : "?";
 					int? remaining = building.Value<int?>("res_time");
-					string afterText;
 					if (remaining.HasValue)
 					{
-						afterText = remaining.Value.ToString();
+						producers.Add($"#{i}:gid{globalId}/L{level}:{remaining.Value}");
 					}
 					else
 					{
 						missing++;
-						afterText = "no-res_time";
+						producers.Add($"#{i}:gid{globalId}/L{level}:no-res_time");
 					}
-					producers.Add($"#{i}:gid{globalId}/L{level}:{beforeText}->{afterText}");
 				}
 			}
 
-			int[] wallet = { avatar.Resource_Resource1, avatar.Resource_Resource2, avatar.Resource_Resource3, avatar.Resource_Resource4 };
-			string walletText;
-			if (LastSeenWallet.TryGetValue(avatar.UserID, out int[] previousWallet))
-			{
-				walletText = string.Format("R1:{0}->{1}({2:+0;-0;0})/R2:{3}->{4}({5:+0;-0;0})/R3:{6}->{7}({8:+0;-0;0})/R4:{9}->{10}({11:+0;-0;0})",
-					previousWallet[0], wallet[0], wallet[0] - previousWallet[0],
-					previousWallet[1], wallet[1], wallet[1] - previousWallet[1],
-					previousWallet[2], wallet[2], wallet[2] - previousWallet[2],
-					previousWallet[3], wallet[3], wallet[3] - previousWallet[3]);
-			}
-			else
-			{
-				walletText = $"R1:{wallet[0]}/R2:{wallet[1]}/R3:{wallet[2]}/R4:{wallet[3]}(first 24101)";
-			}
-			LastSeenWallet[avatar.UserID] = wallet;
-
-			Logger.Write($"[ResSync] 24101 uid={avatar.UserID} ticked={now - previousSaveStamp}s hbLastSave={previousSaveStamp}->{saveStamp} wallet(vs last 24101)={walletText} producers={producers.Count}(missing={missing}) {string.Join(" ", producers)}");
+			Logger.Write($"[ResSync] 24101 uid={avatar.UserID} ticked={now - previousSaveStamp}s hbLastSave={previousSaveStamp}->{saveStamp} wallet=R1:{avatar.Resource_Resource1}/R2:{avatar.Resource_Resource2}/R3:{avatar.Resource_Resource3}/R4:{avatar.Resource_Resource4} producers={producers.Count}(missing={missing}) {string.Join(" ", producers)}");
 		}
 		catch (Exception)
 		{
 			// Diagnostics must never break the login message.
 		}
-	}
-
-	private Dictionary<string, string> SnapshotProducerTimers()
-	{
-		Dictionary<string, string> snapshot = new Dictionary<string, string>();
-		JArray buildings = Device.Player.homeBaseManager.jsonObject["buildings"] as JArray;
-		if (buildings == null)
-		{
-			return snapshot;
-		}
-		for (int i = 0; i < buildings.Count; i++)
-		{
-			JObject building = buildings[i] as JObject;
-			int globalId = building?.Value<int?>("data") ?? 0;
-			Buildings data = CSVManager.Tables.GetWithGlobalID(globalId) as Buildings;
-			if (data == null || !data.IsResourceProduction())
-			{
-				continue;
-			}
-			int? remaining = building.Value<int?>("res_time");
-			snapshot[i + ":" + globalId] = remaining.HasValue ? remaining.Value.ToString() : "no-res_time";
-		}
-		return snapshot;
 	}
 
 	private static JObject FindBuilding(JArray buildings, int globalId)
