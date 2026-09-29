@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using Newtonsoft.Json.Linq;
 using UCS.Core;
+using UCS.Files.CSV_Logic;
 using UCS.Helpers.List;
 using UCS.Logic.Enums;
 using UCS.Logic.Manager;
@@ -38,7 +39,9 @@ internal class OwnHomeDataMessage : Message
 	internal override void Encode()
 	{
 		EnsureHammermanTestPlayerEligibility();
+		long previousSaveStamp = Device.Player.homeBaseManager.jsonObject.Value<long?>("hbLastSave") ?? 0L;
 		Device.Player.homeBaseManager.ProcessHomeBase();
+		LogResSyncDiagnostics(previousSaveStamp);
 		Data.AddInt(0);
 		Device.Player.Avatar.CalculateAvatarExp();
 		Device.Player.Avatar.refreshBoatUnitDisplay();
@@ -153,6 +156,56 @@ internal class OwnHomeDataMessage : Message
 		{
 			File.WriteAllText(Device.Player.Avatar.PPFilePath, Device.Player.Avatar.SaveTOJSONHBVer);
 			Logger.WriteDebug("Hammerman Strikes Back: persisted HQ 15, commander level 37, Weapon Lab level 1, and player map for player 100026.");
+		}
+	}
+
+	// Res-sync diagnostics: ONE read-only console line per 24101 (login and
+	// every battle return). Shows how many seconds the tick just applied, the
+	// wallet, and every producer's res_time countdown as it goes out on the
+	// wire. Nothing here modifies state. Reading a value with Value<int?>("res_time")
+	// returns null when the key is absent — logged as "no-res_time".
+	private void LogResSyncDiagnostics(long previousSaveStamp)
+	{
+		try
+		{
+			var avatar = Device.Player.Avatar;
+			JObject home = Device.Player.homeBaseManager.jsonObject;
+			long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+			long saveStamp = home.Value<long?>("hbLastSave") ?? 0L;
+
+			List<string> producers = new List<string>();
+			int missing = 0;
+			JArray buildings = home["buildings"] as JArray;
+			if (buildings != null)
+			{
+				for (int i = 0; i < buildings.Count; i++)
+				{
+					JObject building = buildings[i] as JObject;
+					int globalId = building?.Value<int?>("data") ?? 0;
+					Buildings data = CSVManager.Tables.GetWithGlobalID(globalId) as Buildings;
+					if (data == null || !data.IsResourceProduction())
+					{
+						continue;
+					}
+					int level = building.Value<int?>("lvl") ?? 0;
+					int? remaining = building.Value<int?>("res_time");
+					if (remaining.HasValue)
+					{
+						producers.Add($"#{i}:gid{globalId}/L{level}:{remaining.Value}");
+					}
+					else
+					{
+						missing++;
+						producers.Add($"#{i}:gid{globalId}/L{level}:no-res_time");
+					}
+				}
+			}
+
+			Logger.Write($"[ResSync] 24101 uid={avatar.UserID} ticked={now - previousSaveStamp}s hbLastSave={previousSaveStamp}->{saveStamp} wallet=R1:{avatar.Resource_Resource1}/R2:{avatar.Resource_Resource2}/R3:{avatar.Resource_Resource3}/R4:{avatar.Resource_Resource4} producers={producers.Count}(missing={missing}) {string.Join(" ", producers)}");
+		}
+		catch (Exception)
+		{
+			// Diagnostics must never break the login message.
 		}
 	}
 
