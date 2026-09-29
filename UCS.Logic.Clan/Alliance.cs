@@ -647,6 +647,11 @@ public static class AllianceManager
 		ClientAvatar avatar = device.Player.Avatar;
 		long allianceId = avatar.AllianceId;
 		long playerId = avatar.UserID;
+		if (allianceId <= 0L)
+		{
+			// No task force - nothing to report; never send 24172 with alliance=0.
+			return;
+		}
 		PrepareCoopMissionForWire(allianceId);
 		int remaining = GetRemainingCoopAttacks(allianceId, playerId);
 		Logger.Write($"[Alliance] CoopOwnAttacks(24172) player={playerId} alliance={allianceId} remaining={remaining} mission={Get(allianceId)?.CoopMission?.MissionId ?? -1}");
