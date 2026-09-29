@@ -229,12 +229,9 @@ internal class Authentication : Message
 						}.Send();
 						int remaining = AllianceManager.GetRemainingCoopAttacks(avatar.AllianceId, avatar.UserID);
 						Logger.Write($"[Alliance] login coop gate player={avatar.UserID} role={avatar.AllianceRole} totalOps={Math.Max(1, alliance.CoopMission?.TotalAmountOfStartedMissions ?? 0)} remainingAttacks={remaining} mission={alliance.CoopMission?.MissionId ?? -1}");
-						// Client loads the operation catalog (MM+0x98) from 24353 before 24166 is applied.
-						// Only alliance members get the coop stream - an alliance-less login
-						// must not receive 24166 ("alliance=0 idle") / 24172 ("alliance=0").
-						new CoopMissionConfigurationMessage(Device).Send();
-						new CoopMissionDataMessage(Device).Send();
-						AllianceManager.SendCoopOwnAttacks(Device);
+						// No coop stream at login (24353/24166/24172 are NOT sent): the client
+						// gets the operation state only from the operation-start broadcast and
+						// the attack flow (CoopMissionMessages / AttackCoopBaseMessage).
 					}
 				}
 			}
