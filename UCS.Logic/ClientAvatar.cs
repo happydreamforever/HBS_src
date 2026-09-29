@@ -482,6 +482,14 @@ internal class ClientAvatar : Avatar
 					MissionCompleted.SaveDataSlotList()
 				},
 				{
+					"AchievementClaimed",
+					AchievementClaimed.SaveDataSlotList()
+				},
+				{
+					"AchievementProgresses",
+					AchievementProgresses.SaveDataSlotList()
+				},
+				{
 					"CharacterLevel",
 					CharacterLevel.SaveDataSlotList()
 				},
@@ -804,6 +812,8 @@ internal class ClientAvatar : Avatar
 		BoatsInfo = DataSlotList.LoadDataSlotList(jObject.Value<JArray>("Boats"));
 		BoatLevel = DataSlotList.LoadDataSlotList(jObject.Value<JArray>("BoatLevel"));
 		MissionCompleted = DataSlotList.LoadDataSlotList(jObject.Value<JArray>("MissionCompleted"));
+		AchievementClaimed = DataSlotList.LoadDataSlotList(jObject.Value<JArray>("AchievementClaimed"));
+		AchievementProgresses = DataSlotList.LoadDataSlotList(jObject.Value<JArray>("AchievementProgresses"));
 		CharacterLevel = DataSlotList.LoadDataSlotList(jObject.Value<JArray>("CharacterLevel"));
 		SpellLevel = DataSlotList.LoadDataSlotList(jObject.Value<JArray>("SpellLevel"));
 		HeroAbilityLevel = DataSlotList.LoadDataSlotList(jObject.Value<JArray>("HeroAbilityLevel"));

@@ -156,6 +156,10 @@ internal class CommandFactory
 				typeof(DebugCommand)
 			},
 			{
+				521,
+				typeof(ClaimAchievementRewardCommand)
+			},
+			{
 				522,
 				typeof(CreateArtifactCommand)
 			},
