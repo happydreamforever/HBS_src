@@ -94,12 +94,9 @@ internal class CollectResourcesCommand : Command
 
 		// Client math (libg): maxTime = 3600*max/rate, stored amount =
 		// rate*(maxTime-remaining)/3600 with remaining = res_time (now current,
-		// after the tick above). Present 0 = full storage; an ABSENT res_time makes
-		// the client seed remaining = maxTime (EMPTY mine — LogicResourceProduction-
-		// Component::load 0x30b030 returns the null node for a missing key), so the
-		// server must credit 0 for it, never the full amount.
+		// after the tick above). Missing or 0 res_time means full storage.
 		int maxTime = (int)((long)max * 3600L / rate);
-		int remaining = Math.Max(0, Math.Min(building.Value<int?>("res_time") ?? maxTime, maxTime));
+		int remaining = Math.Max(0, Math.Min(building.Value<int?>("res_time") ?? 0, maxTime));
 		int stored = (int)((long)rate * (maxTime - remaining) / 3600L);
 
 		ClientAvatar avatar = Device.Player.Avatar;
