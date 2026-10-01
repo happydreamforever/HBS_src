@@ -5,6 +5,7 @@ using Newtonsoft.Json.Linq;
 using UCS.Core;
 using UCS.Files.CSV_Logic;
 using UCS.Helpers.List;
+using UCS.Logic;
 using UCS.Logic.Enums;
 using UCS.Logic.Manager;
 
@@ -54,6 +55,7 @@ internal class OwnHomeDataMessage : Message
 		list.AddCompressed(Device.Player.homeBaseManager.jsonObject.ToString());
 		Data.AddRange(list);
 		Data.AddRange(Device.Player.Avatar.Encode);
+		LogAchievementProgress();
 		Data.AddInt(-1);
 		Data.AddInt(0);
 		Data.AddInt(GetClientUnixTime());
@@ -221,6 +223,21 @@ internal class OwnHomeDataMessage : Message
 			}
 
 			Logger.Write($"[ResSync] 24101 uid={avatar.UserID} ticked={now - previousSaveStamp}s hbLastSave={previousSaveStamp}->{saveStamp} wallet=R1:{avatar.Resource_Resource1}/R2:{avatar.Resource_Resource2}/R3:{avatar.Resource_Resource3}/R4:{avatar.Resource_Resource4} producers={producers.Count}(missing={missing}) {string.Join(" ", producers)}");
+		}
+		catch (Exception)
+		{
+			// Diagnostics must never break the login message.
+		}
+	}
+
+	// Achievement diagnostics: one console line per 24101 showing what the
+	// progress list just shipped (login AND every battle return). Read-only.
+	private void LogAchievementProgress()
+	{
+		try
+		{
+			var avatar = Device.Player.Avatar;
+			Logger.Write($"[Achievement] 24101 uid={avatar.UserID} progress {avatar.AchievementProgresses?.Count ?? 0}: {Achievements.Describe(avatar.AchievementProgresses)} claimed {avatar.AchievementClaimed?.Count ?? 0}");
 		}
 		catch (Exception)
 		{

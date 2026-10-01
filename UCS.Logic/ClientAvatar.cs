@@ -322,7 +322,9 @@ internal class ClientAvatar : Avatar
 			list.AddInt(0);
 			list.AddRange(MissionCompleted.EncodeDataSlotListKeyOnly());
 			list.AddRange(AchievementClaimed.EncodeDataSlotListKeyOnly());
-			list.AddRange(AchievementProgresses.EncodeDataSlotList());
+			// (gid, value) pairs like DataSlot encode, but the value is clamped
+			// to the tier target from achievements.csv (see Achievements.cs).
+			list.AddRange(Achievements.EncodeProgress(AchievementProgresses));
 			if (isHammermanTestPlayer)
 			{
 				List<byte> configuredAvatarLists = TestValueManager.ReadJToken(jObject["OwnHomeDataMessage_test2A"]);

@@ -97,7 +97,11 @@ internal class ParserThread
 					Logger.Say("/newge");
 					Logger.Say("/eval");
 					Logger.Say("/chrtest");
+					Logger.Say("/ach <userId> list | /ach <userId> set <row|action> <raw>   - achievement progress test");
 					Logger.Print("------------------------------------------------------------------------------>");
+					break;
+				case "ach":
+					Achievements.HandleConsole(array);
 					break;
 				case "hashtag":
 					if (array.Length == 2)

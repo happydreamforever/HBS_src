@@ -50,11 +50,50 @@ namespace UCS.Packets.Messages.Client
 
             int scoreChange = VictoryPointManager.CalculateScoreChange(Stars, DestructionPct, isNpc);
             VictoryPointManager.ApplyScoreChange(Device.Player.Avatar, scoreChange);
+
+            // Achievement progress (try_17): the client never reports progress
+            // (LogicAvatarChangeListener is stubbed in 30.125) and recomputes
+            // only stat-based actions itself — the event-counted ones live
+            // solely in the 24101 list we send. Mirror the battle outcome
+            // BEFORE the OwnHomeDataMessage below so the fresh values ship in
+            // the same 24101 the client re-decodes right after the battle.
+            // Stars >= 1 == enemy HQ destroyed == win (a Boom battle cannot be
+            // won without taking the HQ).
+            if (Stars >= 1)
+            {
+                Achievements.Bump(Device.Player.Avatar, "destroy", null, 1, "battle won");
+            }
+            if (LootGold > 0)
+            {
+                Achievements.Bump(Device.Player.Avatar, "loot", "Resource1", LootGold, "battle loot");
+            }
+            if (LootWood > 0)
+            {
+                Achievements.Bump(Device.Player.Avatar, "loot", "Resource2", LootWood, "battle loot");
+            }
+            if (LootStone > 0)
+            {
+                Achievements.Bump(Device.Player.Avatar, "loot", "Resource3", LootStone, "battle loot");
+            }
+            if (LootIron > 0)
+            {
+                Achievements.Bump(Device.Player.Avatar, "loot", "Resource4", LootIron, "battle loot");
+            }
+            if (scoreChange > 0)
+            {
+                Achievements.Bump(Device.Player.Avatar, "victory_points", null, scoreChange, "VP gained");
+            }
+
             VictoryPointManager.PersistAvatar(Device.Player.Avatar);
 
             if (!isNpc)
             {
                 VictoryPointManager.ApplyDefenderScoreChange(defenderId, scoreChange);
+                if (Stars == 0)
+                {
+                    // Attacker failed = the defender successfully defended.
+                    Achievements.BumpOffline(defenderId, "win_pvp_defense", 1, "defense won");
+                }
                 CombatStateManager.OnBattleEnd(defenderId, DestructionPct, attackerId, Stars, scoreChange);
                 AddAttackLogEntry(defenderId, scoreChange, Stars > 0);
             }
