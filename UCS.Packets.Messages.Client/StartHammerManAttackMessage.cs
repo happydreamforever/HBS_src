@@ -2,7 +2,6 @@ using UCS.Core;
 using UCS.Core.Network;
 using UCS.Helpers.Binary;
 using UCS.Logic;
-using UCS.Packets.Messages.Server;
 
 namespace UCS.Packets.Messages.Client;
 
@@ -28,24 +27,16 @@ internal class StartHammerManAttackMessage : Message
         // (client died mid-battle): settle it before arming the next one.
         HammermanDefence.SettleIfArmed(avatar);
 
-        // Native Defend flow: answer 14185 with a live 24133 NpcData — the
-        // level content is the player's OWN base (a player-defence event
-        // installs no level) and the tile is the hammerman event node
-        // (region 0, node 5), whose map subtype -(stage+3) makes the client's
-        // loadNpcAttackState take the event path and build the wave itself
-        // from events.csv + commodity 17000005. ScoutMode=false => live
-        // battle (14102 commands during it, 14101 GoHome at exit), not a
-        // replay: 30.125 decides the outcome locally and never reports it.
-        Device.Player.homeBaseManager.ProcessHomeBase();
-        int eventNpcGlobalId = HammermanDefence.ResolveEventNpcGlobalId();
-        new NpcDataMessage(Device)
-        {
-            LevelID = HammermanDefence.EventNodeTile,
-            LevelJsonOverride = Device.Player.homeBaseManager.jsonObject.ToString(),
-            NpcGlobalIdOverride = eventNpcGlobalId,
-            ScoutMode = false
-        }.Send();
-        Logger.Write($"StartHammerManAttack: live defence for player {avatar.UserID}, stage {avatar.HammermanStage}, eventNpc {eventNpcGlobalId}");
+        // Native Defend flow (GameMode::update 0x2897d0-0x28984c): the client
+        // calls setTransition(5) BEFORE it sends this EMPTY 14185, remembers
+        // its home tile, and reloads home from its own cached level — the
+        // battle is started and fought entirely client-side
+        // (LogicGameMode::startHammermanAttack -> new LogicNpcAttack(level,
+        // isHammerman=true), waves from events.csv row 7 + commodity
+        // 17000005). No reply is expected — and any NpcData we send would
+        // install an npc-ATTACK game mode and turn the defence into the
+        // player attacking an island. So: no reply, ever.
+        Logger.Write($"StartHammerManAttack: live defence for player {avatar.UserID}, stage {avatar.HammermanStage}");
         HammermanDefence.Arm(avatar);
     }
 }

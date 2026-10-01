@@ -359,11 +359,14 @@ internal sealed class PlayerMapState
 			list.AddInt(0);
 		}
 		list.AddInt((int)MapNodeType.Node0E);
-		// loadNpcAttackState (@0x2f61f8) routes on the node subtype: >= 0 takes
-		// generateNpcLevel, <= -3 takes the player-defence event path (no level
-		// generated, the wave comes from events.csv + commodity 17000005). Same
-		// -(stage+3) encoding as the device-verified Dr. T node (8f78842).
-		list.AddInt(-(stage + 3));
+		// LogicEventManager::spawnEventNpc (0x2d7a5e) adds the player-defence
+		// event's map node via LogicPlayerMap::addElement with subtype =
+		// progress (positive) — the -(stage+3) encoding belongs to the type-3
+		// ATTACK event islands (Dr. T, 8f78842), not to this node type.
+		// isPlayerDefenceEventActive (0x2f365a) gates the Defend button on
+		// node type 0x0E and progress (commodity 17000005) <= events.csv
+		// row 7's [0x74] cap.
+		list.AddInt(stage);
 		list.AddBool(false);
 		list.AddInt(-1);
 		list.AddInt(stage);
