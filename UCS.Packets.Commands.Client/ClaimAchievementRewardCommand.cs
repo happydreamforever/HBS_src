@@ -4,6 +4,7 @@ using System.IO;
 using UCS.Core;
 using UCS.Helpers.Binary;
 using UCS.Logic;
+using UCS.Logic.DataSlots;
 
 namespace UCS.Packets.Commands.Client;
 
