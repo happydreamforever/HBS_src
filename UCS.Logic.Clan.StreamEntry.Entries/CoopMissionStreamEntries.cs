@@ -185,3 +185,57 @@ public class CoopAttackStreamEntry : AllianceStreamEntry
 		AttackerNumberOnePosCounter = jobj.Value<int>("AttackerNumberOnePosCounter");
 	}
 }
+
+// 24312 entry type 9 — "sabotaged a defensive building" battle-log line
+// (BattleLogPopover::createSabotagePopover @0x2283ed renders it, and
+// BattleLogSideBar::combineSuccessiveSabotages @0x22bbf1 merges repeats).
+// getStreamEntryType @0x326130 = 9.
+public class SabotageStreamEntry : AllianceStreamEntry
+{
+	public int MissionId;
+
+	public int IntelSpent;
+
+	public int BuildingCount;
+
+	public string SabotagerName = "";
+
+	public long SabotagerAvatarID;
+
+	// See the type-99 note above: this override owns the whole 24312 wire.
+	// SabotageStreamEntry::decode (@0x325ff0) = AvatarStreamEntry base
+	// (@0x19e150) then, in order: readInt -> +0x10, readInt -> +0x14 (the intel
+	// spent — decode also copies it to +0x30 for the sidebar's revert),
+	// readInt -> +0x18, readString(900000) -> +0x24 (sabotager name — plain
+	// length-prefixed string, slot vtable+0x48 with the max-length arg
+	// 0xDBBA0), readInt -> +0x1c, readInt -> +0x20, readLong -> +0x28
+	// (sabotager avatar id). The popover formats the name, a +0x18 getter and
+	// the +0x14 intel value into its text.
+	public override byte[] Encode
+	{
+		get
+		{
+			List<byte> list = new List<byte>();
+			list.AddInt(StreamEntryType);
+			list.AddInt(0);                // streamType -> msg+0x34, never read
+			list.AddBool(true);            // id present
+			list.AddLong(EntryID);         // +0x04
+			list.AddInt(0);                // +0x08 age
+			list.AddBool(false);           // +0x0c
+			list.AddBool(false);           // +0x0d
+			list.AddInt(MissionId);        // +0x10
+			list.AddInt(IntelSpent);       // +0x14 intel spent (popover text)
+			list.AddInt(BuildingCount);    // +0x18 building count (popover text)
+			list.AddString(SabotagerName ?? ""); // +0x24 sabotager name
+			list.AddInt(0);                // +0x1c
+			list.AddInt(0);                // +0x20
+			list.AddLong(SabotagerAvatarID);     // +0x28
+			return list.ToArray();
+		}
+	}
+
+	public SabotageStreamEntry()
+	{
+		StreamEntryType = 9;
+	}
+}

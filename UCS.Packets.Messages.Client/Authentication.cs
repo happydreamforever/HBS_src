@@ -203,7 +203,9 @@ internal class Authentication : Message
 			new MegabaseEventInfoMessage(Device).Send();
 			new IntelMessage(Device)
 			{
-				IntelCount = 250,
+				// The task force's real pool (sabotage spends from it) instead of a
+				// hardcoded 250 — the client gates the sabotage button on this value.
+				IntelCount = AllianceManager.Get(player_level.Avatar.AllianceId)?.Intel ?? 250,
 				IntelCapacity = 1000
 			}.Send();
 			new MaintenanceInboundMessage(Device)

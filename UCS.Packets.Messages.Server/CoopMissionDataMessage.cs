@@ -87,7 +87,9 @@ internal class CoopMissionDataMessage : Message
 		Data.AddInt(attackPool);           // int3 task-force attack pool (see header note)
 		Data.AddInt(remaining);            // int4 remaining seconds from this send
 		Data.AddInt(mission.MissionId - 1); // int5 mission name index (see header note)
-		Data.AddInt(0);
+		// int6 -> MM+0x90, the SAME slot 24377 writes: the sabotage intel price.
+		// Sending 0 here made the button free-looking until the first 24377.
+		Data.AddInt(SabotageLogic.GetSabotageCost(mission));
 		Data.AddInt(mission.Bases?.Count ?? 0);
 		if (mission.Bases != null)
 		{

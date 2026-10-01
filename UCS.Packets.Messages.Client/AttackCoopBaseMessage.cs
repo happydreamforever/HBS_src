@@ -50,6 +50,9 @@ internal class AttackCoopBaseMessage : Message
 			CoopBaseTileIndex = coopBase.TileIndex,
 			ScoutMode = false,
 			LevelFileOverride = string.IsNullOrEmpty(coopBase.LevelFile) ? "level/generate/harbor_empty.json" : coopBase.LevelFile,
+			// The live level — sabotage deletes buildings from this JSON, and the
+			// client's own sabotage pick indexes the same array.
+			LevelJsonOverride = coopBase.LevelJson,
 			NpcGlobalIdOverride = coopBase.NpcGlobalId
 		}.Send();
 		// Consume the quota only once the battle payload is actually on the wire.

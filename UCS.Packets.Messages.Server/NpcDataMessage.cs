@@ -42,6 +42,12 @@ internal class NpcDataMessage : Message
 
 	internal string LevelFileOverride = "";
 
+	// Coop: the LIVE level content (sabotage deletes buildings from the stored
+	// JSON). Wins over every file resolution — the client must load exactly the
+	// JSON the server's mirrored sabotage pick ran over, or later sabotages
+	// would pick by stale indices.
+	internal string LevelJsonOverride = "";
+
 	internal int NpcGlobalIdOverride = 0;
 
 	internal int BaseGeneratorSeed = -1;
@@ -281,6 +287,10 @@ internal class NpcDataMessage : Message
 		string text2;
 		text = ResolveSafeLevelPath(text);
 		text2 = ReadSafeLevel(text);
+		if (!string.IsNullOrEmpty(LevelJsonOverride))
+		{
+			text2 = LevelJsonOverride;
+		}
 		try
 		{
 			JObject.Parse(text2);

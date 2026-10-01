@@ -348,22 +348,36 @@ internal static class CoopMissionCatalog
 			for (int slot = 0; slot < count; slot++)
 			{
 				Npcs npc = _coopNpcs[(offset + slot) % _coopNpcs.Count];
-				int defenses = Math.Max(1, npc.DefenseValue);
+				string levelJson = ReadLevelJson(npc.LevelFile);
+				// The REAL sabotage pool from the level we are about to ship: how
+				// many defensive buildings exist and their total hitpoints — the
+				// values CoopBase int3/int4 ("/{maxHp}" label) display. The old
+				// npc.DefenseValue * 100 fake said 1000 for a base that has 139
+				// defenses in harbor_1.json.
+				SabotageLogic.SummarizeDefenses(levelJson, out int defenses, out int maxHp);
+				if (defenses < 1)
+				{
+					defenses = Math.Max(1, npc.DefenseValue);
+				}
+				if (maxHp < defenses)
+				{
+					maxHp = defenses * 100;
+				}
 				bases.Add(new CoopBase
 				{
 					BaseId = slot + 1,
 					TileIndex = slot + 1,
 					NpcGlobalId = npc.Id,
 					Name = string.IsNullOrEmpty(npc.TID) ? npc.Name : npc.TID,
-					LevelJson = ReadLevelJson(npc.LevelFile),
+					LevelJson = levelJson,
 					LevelFile = npc.LevelFile ?? "",
 					State = 0,
 					RemainingHpPercent = 100,
-					MaxHp = defenses * 100,
+					MaxHp = maxHp,
 					SabotageCount = 0,
 					Note = "",
 					NoteEditorName = "",
-					RemainingHp = defenses * 100,
+					RemainingHp = maxHp,
 					RemainingDefenses = defenses,
 					AttackCount = 0
 				});

@@ -36,6 +36,14 @@ public class Alliance
 	public bool ChatFilterOn;
 	public int Score;
 	public int MaxMembers = 50;
+
+	// Task Force intel pool — the number 24352 IntelMessage shows top-right and
+	// the one the client's sabotage gate compares against the cost cached at
+	// MessageManager+0x90 (HUDButton case 0x13 @0x24af98: intel >= cost).
+	// Sabotage spends from here; operations cost intel on start too, once
+	// StartCoopMission charges it. 250 keeps every pre-existing save at the
+	// value Authentication used to hardcode.
+	public int Intel = 250;
 	public List<AllianceMember> Members = new List<AllianceMember>();
 	public List<long> PendingRequests = new List<long>();
 	public CoopMissionState CoopMission { get; set; } = new CoopMissionState();
@@ -707,7 +715,9 @@ public static class AllianceManager
 			coopBase.State = 1;
 			coopBase.RemainingDefenses = Math.Max(0, coopBase.RemainingDefenses - 1);
 			coopBase.RemainingHpPercent = Math.Max(0, coopBase.RemainingHpPercent - 10);
-			coopBase.RemainingHp = Math.Max(0, coopBase.RemainingHp - 100);
+			// Keep the hp pool in step with the percent (the pool is now the real
+			// sum of the defenses' hitpoints — see SabotageLogic).
+			coopBase.RemainingHp = Math.Max(0, coopBase.WireMaxHp * coopBase.RemainingHpPercent / 100);
 			if (coopBase.RemainingHpPercent == 0 || coopBase.RemainingHp == 0)
 			{
 				coopBase.State = 2;
@@ -719,27 +729,52 @@ public static class AllianceManager
 		}
 	}
 
-	public static bool TryRegisterCoopSabotage(long allianceId, int baseIndex, out Alliance alliance, out CoopBase coopBase)
+	// The real sabotage: charge intel, mirror the client's random pick, delete the
+	// picked building from the stored level. The seed must be the SAME one the
+	// caller puts on the 24111 SabotageCommand wire — the client re-runs the pick
+	// in its running level (LogicSabotageCommand::makeSabotage @0x3001d1), and any
+	// disagreement would remove a different building server-side than the one the
+	// player watches blow up.
+	public static int TryExecuteCoopSabotage(long allianceId, int baseIndex, int seed, out Alliance alliance, out CoopBase coopBase, out SabotagePick pick, out int cost)
 	{
 		lock (_lock)
 		{
+			alliance = null;
+			coopBase = null;
+			pick = null;
+			cost = 0;
 			if (!TryGetCoopBase(allianceId, baseIndex, out alliance, out coopBase))
 			{
-				return false;
+				return SabotageLogic.ResultNoMission;
 			}
+			CoopMissionState mission = alliance.CoopMission;
+			if (mission == null || mission.MissionId < 0 || mission.Bases == null || mission.Bases.Count == 0)
+			{
+				return SabotageLogic.ResultNoMission;
+			}
+			if (coopBase.State == 2)
+			{
+				return SabotageLogic.ResultNothingLeft;
+			}
+			cost = SabotageLogic.GetSabotageCost(mission);
+			if (alliance.Intel < cost)
+			{
+				return SabotageLogic.ResultNotEnoughIntel;
+			}
+			pick = SabotageLogic.PickBuilding(coopBase, seed);
+			if (pick == null)
+			{
+				return SabotageLogic.ResultNothingLeft;
+			}
+			alliance.Intel -= cost;
 			coopBase.SabotageCount++;
 			coopBase.State = 1;
-			coopBase.RemainingDefenses = Math.Max(0, coopBase.RemainingDefenses - 1);
-			coopBase.RemainingHpPercent = Math.Max(0, coopBase.RemainingHpPercent - 20);
-			coopBase.RemainingHp = Math.Max(0, coopBase.RemainingHp - 200);
-			if (coopBase.RemainingHpPercent == 0 || coopBase.RemainingHp == 0)
-			{
-				coopBase.State = 2;
-			}
-			alliance.CoopMission.StartedMissions = Math.Max(alliance.CoopMission.StartedMissions, 1);
-			alliance.CoopMission.State = coopBase.State == 2 ? 2 : 1;
+			SabotageLogic.RemovePicked(coopBase, pick);
+			mission.StartedMissions = Math.Max(mission.StartedMissions, 1);
+			mission.State = coopBase.State == 2 ? 2 : 1;
 			Save();
-			return true;
+			Logger.Write($"[Alliance] Sabotage executed alliance={allianceId} base={coopBase.TileIndex} building={pick.BuildingName}({pick.DataId}) idx={pick.Index} seed={seed} cost={cost} intelLeft={alliance.Intel} defensesLeft={coopBase.RemainingDefenses}");
+			return SabotageLogic.ResultOk;
 		}
 	}
 
