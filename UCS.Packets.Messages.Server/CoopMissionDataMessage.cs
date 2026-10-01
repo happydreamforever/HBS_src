@@ -34,8 +34,10 @@ internal class CoopMissionDataMessage : Message
 	//          (@0x284b24) = int4 − that uptime. An epoch here rendered as "20711d".
 	//   int5 -> CoopState name index: the "operation over" banner formats
 	//          TID_COOP_MISSION_NAME_%i with int5 + 1 (@0x23bd20), so int5 = MissionId-1.
-	// The trailer lands in MM+0x94 whose only reader (isCurrentMission @0x284af4) is
-	// never called, so 0 is fine.
+	// The trailer lands in MM+0x94, whose reader isCurrentMission (@0x284af4):
+	//   (MM+0x98 != 0) && getSecondsLeft(CoopState) >= 1 && (MM+0x94 == missionId)
+	// — it decides whether a stream entry's mission is the one currently on the
+	// map, so the trailer MUST carry MissionId (0 made every entry look stale).
 	internal override void Encode()
 	{
 		long allianceId = Device.Player.Avatar.AllianceId;
@@ -102,7 +104,7 @@ internal class CoopMissionDataMessage : Message
 				Data.AddRange(coopBase.Encode);
 			}
 		}
-		Data.AddInt(0);          // trailer -> MM+0x94, never read
+		Data.AddInt(mission.MissionId); // trailer -> MM+0x94, read by isCurrentMission (@0x284af4)
 		Logger.Write($"[Alliance] CoopMissionData(24166) alliance={allianceId} player={playerId} mission={mission.MissionId} state={mission.State} destroyed={destroyedBases}/{mission.Bases?.Count ?? 0} attacksLeft={attackPool - attacksUsed}/{attackPool} hpStanding={hpPool - destroyedHp}/{hpPool} wireRemaining={remaining}s serverEnd={mission.EndTime}");
 	}
 }

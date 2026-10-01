@@ -58,6 +58,7 @@ internal class AttackCoopBaseMessage : Message
 		CoopAttackStreamEntry entry = new CoopAttackStreamEntry
 		{
 			MissionId = alliance.CoopMission?.MissionId ?? -1,
+			TileIndex = coopBase.TileIndex,
 			AttackerAvatarID = avatar.UserID,
 			AttackerName = avatar.AvatarName ?? "",
 			AttackerLevel = avatar.AvatarLevel,
