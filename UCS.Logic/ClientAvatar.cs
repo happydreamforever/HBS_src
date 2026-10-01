@@ -179,6 +179,14 @@ internal class ClientAvatar : Avatar
 
 	internal int MegabaseCompletedStageCount;
 
+	// Hammerman Strikes Back live defence: the current wave (1..7, commodity
+	// 17000005 and the event map node's progress) and whether an armed,
+	// unsettled defence is outstanding (armed on Defend, settled on the next
+	// GoHome / login / Defend press — 30.125 reports no battle result).
+	internal int HammermanStage = HammermanEventProgress;
+
+	internal bool HammermanAttackArmed;
+
 	internal long RegistrationTime;
 
 	internal string Region;
@@ -359,7 +367,7 @@ internal class ClientAvatar : Avatar
 			list.AddInt(Commodity_SelectedHero);
 			if (isHammermanTestPlayer)
 			{
-				Logger.WriteDebug("Hammerman Strikes Back: encoded active Monday event 7, stage 1, and recurrence seed 522 for player 100026.");
+				Logger.WriteDebug($"Hammerman Strikes Back: encoded active Monday event 7, stage {HammermanStage}, and recurrence seed 522 for player 100026.");
 			}
 			list.AddRange(EnsurePlayerMapState().Encode(this));
 			list.AddRange(TestValueManager.ReadJToken(jObject["ClientAvatar_end"]));
@@ -367,13 +375,13 @@ internal class ClientAvatar : Avatar
 		}
 	}
 
-	private static List<byte> EncodeHammermanEventTestValues(JToken configuredValues)
+	private List<byte> EncodeHammermanEventTestValues(JToken configuredValues)
 	{
 		if (configuredValues is JArray configuredArray)
 		{
 			JArray patchedArray = (JArray)configuredArray.DeepClone();
 			bool currentEventPatched = PatchCommodityValue(patchedArray, CurrentEventCommodityGlobalId, HammermanEventIndex);
-			bool progressPatched = PatchCommodityValue(patchedArray, CurrentEventProgressCommodityGlobalId, HammermanEventProgress);
+			bool progressPatched = PatchCommodityValue(patchedArray, CurrentEventProgressCommodityGlobalId, HammermanStage);
 			bool seedPatched = PatchCommodityValue(patchedArray, CurrentEventSeedCommodityGlobalId, HammermanEventSeed);
 			bool attacksPatched = PatchCommodityValue(patchedArray, CurrentEventAttacksCommodityGlobalId, 0);
 			if (currentEventPatched && progressPatched && seedPatched && attacksPatched)
@@ -396,7 +404,7 @@ internal class ClientAvatar : Avatar
 		fallback.AddInt(CurrentEventCommodityGlobalId);
 		fallback.AddInt(HammermanEventIndex);
 		fallback.AddInt(CurrentEventProgressCommodityGlobalId);
-		fallback.AddInt(HammermanEventProgress);
+		fallback.AddInt(HammermanStage);
 		fallback.AddInt(CurrentEventSeedCommodityGlobalId);
 		fallback.AddInt(HammermanEventSeed);
 		fallback.AddInt(CurrentEventAttacksCommodityGlobalId);
@@ -462,6 +470,8 @@ internal class ClientAvatar : Avatar
 				{ "CumulativePurchasedDiamonds", CumulativePurchasedDiamonds },
 				{ "NumberOnePosCounter", NumberOnePosCounter },
 				{ "MegabaseCompletedStageCount", MegabaseCompletedStageCount },
+				{ "HammermanStage", HammermanStage },
+				{ "HammermanAttackArmed", HammermanAttackArmed },
 				{ "RegistrationTime", RegistrationTime },
 				{ "Layout", Layout },
 				{ "LastHBCheatCommand", LastHBCheatCommand },
@@ -781,6 +791,11 @@ internal class ClientAvatar : Avatar
 		CumulativePurchasedDiamonds = jObject.Value<int>("CumulativePurchasedDiamonds");
 		NumberOnePosCounter = jObject.Value<int>("NumberOnePosCounter");
 		MegabaseCompletedStageCount = jObject.Value<int>("MegabaseCompletedStageCount");
+		// Live-defence stage: clamp into 1..7 so a hand-edited or stale save
+		// can't push the event node subtype out of the client's table.
+		int savedHammermanStage = jObject.Value<int?>("HammermanStage") ?? HammermanEventProgress;
+		HammermanStage = Math.Max(HammermanEventProgress, Math.Min(HammermanDefence.MaxStage, savedHammermanStage));
+		HammermanAttackArmed = jObject.Value<bool?>("HammermanAttackArmed") ?? false;
 		RegistrationTime = jObject.Value<long>("RegistrationTime");
 		Layout = jObject.Value<string>("Layout");
 		LastHBCheatCommand = jObject.Value<string>("LastHBCheatCommand");

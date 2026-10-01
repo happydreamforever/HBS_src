@@ -198,6 +198,9 @@ internal class Authentication : Message
 				ContentVersion = ContentVersion
 			}.Send();
 			new AvatarStreamMessage(Device).Send();
+			// A Hammerman defence left armed by a mid-battle disconnect settles
+			// here so the 24101 below already carries the advanced stage.
+			HammermanDefence.SettleIfArmed(player_level.Avatar);
 			new OwnHomeDataMessage(Device).Send();
 			new AllianceStreamMessage(Device).Send();
 			new MegabaseEventInfoMessage(Device).Send();

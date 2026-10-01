@@ -20,8 +20,6 @@ internal sealed class PlayerMapState
 
 	private const int HammermanNodeIndex = 5;
 
-	private const int HammermanEventProgress = 1;
-
 	private const int HammermanTestUnixTime = 1789387200;
 
 	private const string MapRoomBuildingName = "Map Room";
@@ -151,7 +149,7 @@ internal sealed class PlayerMapState
 			}
 			for (int j = 0; j < region.Nodes.Length; j++)
 			{
-				EncodeNode(list, i, j, region, avatar?.UserID == HammermanTestPlayerId);
+				EncodeNode(list, i, j, region, avatar?.UserID == HammermanTestPlayerId, avatar?.HammermanStage ?? 1);
 			}
 		}
 		if (bitPos > 0)
@@ -320,14 +318,14 @@ internal sealed class PlayerMapState
 		}
 	}
 
-	private static void EncodeNode(List<byte> list, int regionIndex, int nodeIndex, Regions region, bool activateHammerman)
+	private static void EncodeNode(List<byte> list, int regionIndex, int nodeIndex, Regions region, bool activateHammerman, int hammermanStage)
 	{
 		string nodeName = region?.Nodes?[nodeIndex] ?? string.Empty;
 		if (activateHammerman && regionIndex == HammermanRegionIndex && nodeIndex == HammermanNodeIndex &&
 			string.Equals(nodeName, HammermanNodeName, StringComparison.Ordinal))
 		{
-			EncodeActiveHammermanNode(list);
-			Logger.WriteDebug("Hammerman Strikes Back: encoded active fleet map node 14 at region 0, node 5 for player 100026.");
+			EncodeActiveHammermanNode(list, hammermanStage);
+			Logger.WriteDebug($"Hammerman Strikes Back: encoded active fleet map node 14 at region 0, node 5 (stage {hammermanStage}) for player 100026.");
 			return;
 		}
 
@@ -348,7 +346,7 @@ internal sealed class PlayerMapState
 		list.AddInt(0);
 	}
 
-	private static void EncodeActiveHammermanNode(List<byte> list)
+	private static void EncodeActiveHammermanNode(List<byte> list, int stage)
 	{
 		// This mirrors LogicEventManager::spawnEventNpc for a player-defence
 		// event. The patched 30.125 client preserves type 14 when
@@ -361,10 +359,14 @@ internal sealed class PlayerMapState
 			list.AddInt(0);
 		}
 		list.AddInt((int)MapNodeType.Node0E);
-		list.AddInt(HammermanNodeIndex);
+		// loadNpcAttackState (@0x2f61f8) routes on the node subtype: >= 0 takes
+		// generateNpcLevel, <= -3 takes the player-defence event path (no level
+		// generated, the wave comes from events.csv + commodity 17000005). Same
+		// -(stage+3) encoding as the device-verified Dr. T node (8f78842).
+		list.AddInt(-(stage + 3));
 		list.AddBool(false);
 		list.AddInt(-1);
-		list.AddInt(HammermanEventProgress);
+		list.AddInt(stage);
 		list.AddInt(0);
 		list.AddString(null);
 		list.AddInt(HammermanTestUnixTime);
