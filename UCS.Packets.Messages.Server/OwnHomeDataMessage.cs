@@ -229,11 +229,18 @@ internal class OwnHomeDataMessage : Message
 	}
 
 	// The integer res_time serialized into this message is exactly true "now"
-	// (ProcessHomeBase just ticked to now). Pin res_stamp_ms so the precise
-	// remaining stays recoverable afterwards; the client re-seeds its own
-	// countdown from the same integer at roughly this instant, so both sides
-	// restart from the same reference. Only buildings that carry res_time
-	// (producers) get a stamp.
+	// (ProcessHomeBase just ticked to now). Pin BOTH time bases so the precise
+	// remaining stays recoverable afterwards:
+	//   res_stamp_ms — wall-clock instant of this send (fallback base),
+	//   res_pin / res_pin_sub — the SUBTICK mirror CollectResourcesCommand
+	//     computes with: the client re-seeds its production countdown from this
+	//     same integer res_time when the level finishes loading, and its
+	//     LogicTimer (1/60 s subticks — the SAME timer that drives the
+	//     countdown) restarts at 0 with the freshly loaded level. So at client
+	//     subtick s its remaining is exactly res_time*60 - s: pin
+	//     res_pin = res_time*60 subticks at base res_pin_sub = 0.
+	// Only buildings that carry res_time (producers) get pinned. 0 res_time
+	// (full mine) pins to res_pin = 0 — remSub < 1 reads as full, consistent.
 	private void PinProducerStamps()
 	{
 		JArray buildings = Device.Player.homeBaseManager.jsonObject?["buildings"] as JArray;
@@ -247,6 +254,8 @@ internal class OwnHomeDataMessage : Message
 			if (buildings[i] is JObject building && building["res_time"] != null)
 			{
 				building["res_stamp_ms"] = nowMs;
+				building["res_pin"] = (long)building.Value<int>("res_time") * 60L;
+				building["res_pin_sub"] = 0L;
 			}
 		}
 	}

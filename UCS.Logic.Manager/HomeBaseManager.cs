@@ -197,6 +197,13 @@ public class HomeBaseManager
 					{
 						b["res_stamp_ms"] = stamp + (long)(v - decremented) * 1000L;
 					}
+					// res_pin/res_pin_sub (the client-subtick mirror, try_17) are
+					// deliberately NOT adjusted here: their elapsed term is the
+					// client's own ExecuteSubTick, which measures the same real
+					// time this tick just applied — adjusting the pin too would
+					// double-count. The pair is re-based at every 24101 send and
+					// every collect; the cross-check in CollectResourcesCommand
+					// tolerates only the small drift between the two clocks.
 				}
 			}
 
