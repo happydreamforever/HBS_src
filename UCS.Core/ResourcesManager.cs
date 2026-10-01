@@ -10,6 +10,7 @@ using UCS.Helpers;
 using UCS.Logic;
 using UCS.Logic.Clan.StreamEntry;
 using UCS.Logic.Combat;
+using UCS.Logic.StreamEntry;
 using UCS.Packets;
 
 namespace UCS.Core;
@@ -257,6 +258,18 @@ internal class ResourcesManager : IDisposable
 		foreach (Level item in GetOnlineAllianceMembers(allianceId))
 		{
 			item.Client.SendAllianceStreamEntry(entry);
+		}
+	}
+
+	// Coop entries (sabotage type 9, attack type 30, summary type 99) must ride
+	// 24412 AvatarStreamEntryMessage: 24312's client factory only builds types
+	// 2..6 and its decode derefs the null unchecked (the round-2 device crash),
+	// while 24412's AvatarStreamEntryFactory builds 9/30/60/99 and null-checks.
+	public static void SendAvatarStreamEntryToAllianceMembers(long allianceId, AvatarStreamEntry entry)
+	{
+		foreach (Level item in GetOnlineAllianceMembers(allianceId))
+		{
+			item.Client.SendAvatarStreamEntry(entry);
 		}
 	}
 

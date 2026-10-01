@@ -92,7 +92,10 @@ internal class SabotageMessage : Message
 			IntelCount = alliance.Intel,
 			IntelCapacity = 1000
 		}.Send();
-		// 6. Battle-log entry for the whole task force.
+		// 6. Battle-log entry for the whole task force. Rides 24412, NOT 24312:
+		//    the alliance factory only builds stream types 2..6 and derefs the
+		//    null unchecked (that was the round-2 device crash); the avatar
+		//    factory builds type 9 and null-checks.
 		SabotageStreamEntry entry = new SabotageStreamEntry
 		{
 			MissionId = alliance.CoopMission?.MissionId ?? -1,
@@ -101,8 +104,7 @@ internal class SabotageMessage : Message
 			SabotagerName = avatar.AvatarName ?? "",
 			SabotagerAvatarID = avatar.UserID
 		};
-		entry.SetSender(Device.Player);
-		ResourcesManager.SendAllianceStreamEntryToAllianceMembers(alliance.AllianceId, entry);
+		ResourcesManager.SendAvatarStreamEntryToAllianceMembers(alliance.AllianceId, entry);
 		if (alliance.CoopMission?.Bases != null && alliance.CoopMission.Bases.Count > 0 && alliance.CoopMission.Bases.TrueForAll((CoopBase b) => b.State == 2) && AllianceManager.TryMarkCoopSummaryReported(alliance.AllianceId, out Alliance completedAlliance))
 		{
 			int attackCount = 0;
@@ -123,8 +125,7 @@ internal class SabotageMessage : Message
 				ReportCount = attackCount + sabotageCount,
 				NewItemsCount = 0
 			};
-			summaryEntry.SetSender(Device.Player);
-			ResourcesManager.SendAllianceStreamEntryToAllianceMembers(completedAlliance.AllianceId, summaryEntry);
+			ResourcesManager.SendAvatarStreamEntryToAllianceMembers(completedAlliance.AllianceId, summaryEntry);
 		}
 	}
 }

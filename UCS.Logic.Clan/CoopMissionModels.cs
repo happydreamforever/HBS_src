@@ -60,7 +60,10 @@ public class CoopBase
 
 	public string Name { get; set; } = "";
 
-	[JsonIgnore]
+	// The LIVE level: sabotage deletes buildings from this copy, so it MUST
+	// persist (alliances.json) — with [JsonIgnore] every restart blanked it and
+	// GetLevelJson fell back to the pristine harbor_N.json, healing all
+	// removals while the hp ints happily persisted. ~17 KB per base.
 	public string LevelJson { get; set; } = "";
 
 	public string LevelFile { get; set; } = "";

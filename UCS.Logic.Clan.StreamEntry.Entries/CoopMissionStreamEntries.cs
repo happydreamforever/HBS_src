@@ -2,10 +2,19 @@ using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 using UCS.Helpers.List;
 using UCS.Logic.Clan.StreamEntry;
+using UCS.Logic.StreamEntry;
 
 namespace UCS.Logic.Clan.StreamEntry.Entries;
 
-public class CoopMissionSummaryStreamEntry : AllianceStreamEntry
+// These three ride 24412 (AvatarStreamEntryMessage), NOT 24312: the alliance
+// path's StreamEntryFactory::createStreamEntryByType (@0x3243d1) only builds
+// types 2..6 and AllianceStreamEntryMessage::decode (@0x323399) derefs the
+// null with no check — broadcasting type 9/30/99 there was the round-2 device
+// SIGSEGV. 24412's decode (@0x324b75) reads two leading ints (entryType ->
+// AvatarStreamEntryFactory @0x19e048, which DOES build 9/30/60/99; streamType
+// -> msg+0x34, never read back — 0 is safe), null-checks the factory result,
+// then hands the rest to the entry's own decode.
+internal class CoopMissionSummaryStreamEntry : AvatarStreamEntry
 {
 	public int MissionId;
 
@@ -23,17 +32,11 @@ public class CoopMissionSummaryStreamEntry : AllianceStreamEntry
 
 	public int NewItemsCount;
 
-	// 24312 (AllianceStreamEntryMessage) sends ONLY Entry.Encode, so this override
-	// owns the whole wire — including the two ints AvatarStreamEntryMessage::decode
-	// (@0x324b75) consumes before any entry body: readInt#1 = entryType (feeds
-	// AvatarStreamEntryFactory::createStreamEntryByType @0x19e048), readInt#2 =
-	// streamType (stored at msg+0x34; getStreamType has no BL callers — 0 is safe).
-	// The Boom client does NOT use the CoC-style base layout the shared
-	// AllianceStreamEntry.Encode emits (type, EntryID, SenderID, SenderID, name,
-	// level, role, age, pinned): AvatarStreamEntry::decode (@0x32493a) reads
-	// bool idPresent, then conditional long id, int, bool, bool. 24311 history
-	// only ever carries chat types 2/3/4, which still use that base, so this
-	// divergence is side-effect free.
+	// This override owns the whole 24412 wire. AvatarStreamEntry::decode
+	// (@0x32493a) reads bool idPresent, then the conditional long id, int age,
+	// and TWO bools — consecutive bools pack one BIT each into one byte
+	// (reader @0x39ec34; see Writer.AddBoolBits), which is why the pair below
+	// is a single AddBoolBits byte, not two AddBool bytes.
 	public override byte[] Encode
 	{
 		get
@@ -41,11 +44,10 @@ public class CoopMissionSummaryStreamEntry : AllianceStreamEntry
 			List<byte> list = new List<byte>();
 			list.AddInt(StreamEntryType);
 			list.AddInt(0);                // streamType -> msg+0x34, never read
-			list.AddBool(true);            // id present
+			list.AddBool(true);            // id present (bit 0; the long re-aligns)
 			list.AddLong(EntryID);         // +0x04
 			list.AddInt(0);                // +0x08 age
-			list.AddBool(false);           // +0x0c
-			list.AddBool(false);           // +0x0d
+			list.AddBoolBits(false, false); // +0x0c/+0x0d — 2 bits, one byte
 			// CoopMissionSummaryStreamEntry::decode (@0x325500): AvatarStreamEntry
 			// base ONLY (no BattleReport layer), then exactly 6 ints.
 			list.AddInt(MissionId);        // +0x10
@@ -98,7 +100,7 @@ public class CoopMissionSummaryStreamEntry : AllianceStreamEntry
 	}
 }
 
-public class CoopAttackStreamEntry : AllianceStreamEntry
+internal class CoopAttackStreamEntry : AvatarStreamEntry
 {
 	public int MissionId;
 
@@ -114,9 +116,9 @@ public class CoopAttackStreamEntry : AllianceStreamEntry
 
 	public int AttackerNumberOnePosCounter;
 
-	// See the type-99 note above: this override owns the whole 24312 wire. The
+	// See the type-99 note above: this override owns the whole 24412 wire. The
 	// type-30 layout chains THREE decoders, each contributing its own fields in
-	// order — the old CoC-style base.Encode emitted none of them, so the client
+	// order. The old CoC-style base.Encode emitted none of them, so the client
 	// consumed EntryID's low word as streamType, its high word as the idPresent
 	// bool, and then read strings at garbage lengths: the deterministic GLThread
 	// SIGSEGV the moment an attack entry was broadcast as the battlefield opened.
@@ -128,18 +130,17 @@ public class CoopAttackStreamEntry : AllianceStreamEntry
 			list.AddInt(StreamEntryType);
 			list.AddInt(0);                // streamType -> msg+0x34, never read
 			// AvatarStreamEntry::decode (@0x32493a)
-			list.AddBool(true);            // id present
+			list.AddBool(true);            // id present (bit 0; the long re-aligns)
 			list.AddLong(EntryID);         // +0x04
 			list.AddInt(0);                // +0x08 age
-			list.AddBool(false);           // +0x0c
-			list.AddBool(false);           // +0x0d
+			list.AddBoolBits(false, false); // +0x0c/+0x0d — 2 bits, one byte
 			// BattleReportStreamEntry::decode (@0x32522e)
 			list.AddInt(TileIndex);        // +0x24 tile — getEventIndexForStreamEntry returns -1 for type 30 (no table lookup)
 			list.AddString(null);          // +0x10 battle-log JSON — NULL (wire -1) => getBattleLogJSON (@0x3252dd) returns 0, ctor skips the parse branch
 			list.AddInt(0);                // +0x18
 			list.AddInt(0);                // +0x1c
 			list.AddInt(0);                // +0x20
-			list.AddBool(false);           // no second avatar long => +0x14 stays 0
+			list.AddBool(false);           // no second avatar long => +0x14 stays 0 (lone bool: full byte is safe, the next int re-aligns)
 			// CoopAttackStreamEntry::decode (@0x3253ac)
 			list.AddInt(-1);               // +0x28 unread; -1 = the ctor default
 			list.AddInt(MissionId);        // +0x2c
@@ -186,11 +187,11 @@ public class CoopAttackStreamEntry : AllianceStreamEntry
 	}
 }
 
-// 24312 entry type 9 — "sabotaged a defensive building" battle-log line
+// 24412 entry type 9 — "sabotaged a defensive building" battle-log line
 // (BattleLogPopover::createSabotagePopover @0x2283ed renders it, and
 // BattleLogSideBar::combineSuccessiveSabotages @0x22bbf1 merges repeats).
 // getStreamEntryType @0x326130 = 9.
-public class SabotageStreamEntry : AllianceStreamEntry
+internal class SabotageStreamEntry : AvatarStreamEntry
 {
 	public int MissionId;
 
@@ -202,7 +203,7 @@ public class SabotageStreamEntry : AllianceStreamEntry
 
 	public long SabotagerAvatarID;
 
-	// See the type-99 note above: this override owns the whole 24312 wire.
+	// See the type-99 note above: this override owns the whole 24412 wire.
 	// SabotageStreamEntry::decode (@0x325ff0) = AvatarStreamEntry base
 	// (@0x19e150) then, in order: readInt -> +0x10, readInt -> +0x14 (the intel
 	// spent — decode also copies it to +0x30 for the sidebar's revert),
@@ -218,11 +219,10 @@ public class SabotageStreamEntry : AllianceStreamEntry
 			List<byte> list = new List<byte>();
 			list.AddInt(StreamEntryType);
 			list.AddInt(0);                // streamType -> msg+0x34, never read
-			list.AddBool(true);            // id present
+			list.AddBool(true);            // id present (bit 0; the long re-aligns)
 			list.AddLong(EntryID);         // +0x04
 			list.AddInt(0);                // +0x08 age
-			list.AddBool(false);           // +0x0c
-			list.AddBool(false);           // +0x0d
+			list.AddBoolBits(false, false); // +0x0c/+0x0d — 2 bits, one byte
 			list.AddInt(MissionId);        // +0x10
 			list.AddInt(IntelSpent);       // +0x14 intel spent (popover text)
 			list.AddInt(BuildingCount);    // +0x18 building count (popover text)

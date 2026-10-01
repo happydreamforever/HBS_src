@@ -136,6 +136,28 @@ internal static class Writer
 		_Packet.Add((byte)(_Value ? 1 : 0));
 	}
 
+	/// <summary>
+	/// Packs consecutive native bools into ONE wire byte, LSB-first. The client's
+	/// bool reader (stream vtable+0x50 -> 0x39ec34) consumes 1 bit per bool and
+	/// any multi-byte read (readInt core 0x39e968 resets the bit cursor and reads
+	/// from the byte cursor) discards the rest of the partial byte — so N
+	/// consecutive bools occupy ceil-to-a-byte bits, NOT N bytes. A lone bool
+	/// followed by an int/long/string is safe as a full AddBool byte; two or more
+	/// in a row must go through this helper or every later field desyncs.
+	/// </summary>
+	public static void AddBoolBits(this List<byte> _Packet, params bool[] _Values)
+	{
+		byte b = 0;
+		for (int i = 0; i < _Values.Length && i < 8; i++)
+		{
+			if (_Values[i])
+			{
+				b |= (byte)(1 << i);
+			}
+		}
+		_Packet.Add(b);
+	}
+
 	public static void AddString(this List<byte> _Packet, string _Value)
 	{
 		if (_Value == null)

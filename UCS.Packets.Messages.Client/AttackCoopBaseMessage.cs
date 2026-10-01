@@ -68,8 +68,10 @@ internal class AttackCoopBaseMessage : Message
 			AttackerScore = avatar.m_vScore,
 			AttackerNumberOnePosCounter = avatar.NumberOnePosCounter
 		};
-		entry.SetSender(Device.Player);
-		ResourcesManager.SendAllianceStreamEntryToAllianceMembers(alliance.AllianceId, entry);
+		// Rides 24412, NOT 24312: the alliance stream factory only builds types
+		// 2..6 and derefs a null result unchecked; the avatar factory builds
+		// type 30 and null-checks.
+		ResourcesManager.SendAvatarStreamEntryToAllianceMembers(alliance.AllianceId, entry);
 		new CoopBaseRealTimeStatusMessage(Device)
 		{
 			CoopBase = coopBase.ToRealTime()
@@ -94,8 +96,7 @@ internal class AttackCoopBaseMessage : Message
 				ReportCount = attackCount + sabotageCount,
 				NewItemsCount = 0
 			};
-			summaryEntry.SetSender(Device.Player);
-			ResourcesManager.SendAllianceStreamEntryToAllianceMembers(completedAlliance.AllianceId, summaryEntry);
+			ResourcesManager.SendAvatarStreamEntryToAllianceMembers(completedAlliance.AllianceId, summaryEntry);
 		}
 	}
 }
