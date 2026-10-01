@@ -1,3 +1,4 @@
+using System.IO;
 using UCS.Core;
 using UCS.Helpers.Binary;
 using UCS.Logic;
