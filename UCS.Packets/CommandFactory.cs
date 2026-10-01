@@ -44,6 +44,14 @@ internal class CommandFactory
 				typeof(AttackPlayerCommand)
 			},
 			{
+				// LogicSabotageCommand. The client echoes force-executed server
+				// commands back in 14102; without a decoder for id 9 the reader
+				// was left mid-command and the echo's tail ([123][subtick]) got
+				// reparsed as an AttackPlayerCommand on a garbage target.
+				9,
+				typeof(SabotageCommand)
+			},
+			{
 				3,
 				typeof(ChangeAvatarNameCommand)
 			},

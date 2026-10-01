@@ -67,7 +67,13 @@ internal class ExecuteCommandsMessage : Message
 				}
 				else
 				{
-					Logger.Write($"Command {num} has not been handled.");
+					// Unknown ids leave the reader mid-command: their field layout
+					// is unknowable, so every later "command" in this batch would be
+					// parsed from garbage (a sabotage echo once re-decoded as an
+					// AttackPlayerCommand on target {serverCmdId=123, subtick}).
+					// Dropping the rest of the batch beats acting on phantoms.
+					Logger.Write($"Command {num} has not been handled; dropping the remaining {Count - i - 1} command(s) in this batch.");
+					break;
 				}
 			}
 		}
