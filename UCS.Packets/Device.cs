@@ -69,6 +69,14 @@ internal class Device
 	internal long   PendingBattleTargetId    = 0L;
 	internal bool   PendingBattleIsNpc       = false;
 
+	// Coop (operation) raid tracking: set in AttackCoopBaseMessage right after the
+	// 24133 goes out — NpcDataMessage.Encode overwrites PendingBattleTargetId with
+	// the tile LevelID, so the coop raid needs its own marker — and consumed in
+	// GoHomeMessage (30.125 never sends 14116, coming home is the only battle-end
+	// signal the server gets).
+	internal bool   PendingBattleIsCoop      = false;
+	internal int    PendingCoopBaseId        = 0;
+
 	// Set true after the first ExecuteCommandsMessage (14102) is processed.
 	// Used to notify the client app that gameplay has started and loading is done.
 	internal bool FirstExecuteCommandsProcessed = false;

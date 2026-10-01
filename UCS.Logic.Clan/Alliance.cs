@@ -7,6 +7,7 @@ using Newtonsoft.Json.Linq;
 using UCS.Core;
 using UCS.Core.Network;
 using UCS.Helpers.List;
+using UCS.Logic.Clan.StreamEntry.Entries;
 using UCS.Packets;
 
 namespace UCS.Logic.Clan;
@@ -653,6 +654,95 @@ public static class AllianceManager
 		{
 			RemainingAttacks = remaining
 		}.Send();
+	}
+
+	// 30.125 never sends 14116 — the battle-end signals the server DOES get are the
+	// empty 14102 (Count == 0 while IN_BATTLE) and GoHome 14101, the same funnel the
+	// Hammerman defence settles through. Coming home from a coop raid therefore
+	// settles the raid: apply the attack to the base (TryRegisterCoopAttack: +1
+	// attack, -10% hp, -1 defense, destroyed at 0), then push the fresh base to
+	// every online member with 24165 — the client's 24165 handler
+	// (MessageManager::receiveMessage @0x281b50) swaps that CoopBase inside the
+	// MessageManager+0x98 list (removeCoopBase + re-insert), which is exactly what
+	// the operation map renders from: int2 (hp %) drives the damage animation,
+	// int3 == int4 on every base flips the destroyed artwork and the
+	// TID_COOP_ALL_BASES_DESTROYED banner, and 24166int3 − Σ(int5) is the
+	// "Task Force attacks remaining" LIVE banner. Without this broadcast the raid
+	// stayed invisible: no hp drop, no destroyed tiles, no completion, anywhere.
+	public static void SettlePendingCoopBattle(Device device)
+	{
+		if (device?.Player?.Avatar == null || !device.PendingBattleIsCoop)
+		{
+			return;
+		}
+		device.PendingBattleIsCoop = false;
+		int baseId = device.PendingCoopBaseId;
+		device.PendingCoopBaseId = 0;
+		device.PendingBattleTargetId = 0L;
+		device.PendingBattleIsNpc = false;
+		long allianceId = device.Player.Avatar.AllianceId;
+		long playerId = device.Player.Avatar.UserID;
+		if (!TryRegisterCoopAttack(allianceId, baseId, out Alliance alliance, out CoopBase coopBase))
+		{
+			Logger.Write($"[Alliance] coop settle: no live base {baseId} for player {playerId} (operation over?)");
+			return;
+		}
+		Logger.Write($"[Alliance] coop settle: player {playerId} attacked base tile {coopBase.TileIndex}, hp {coopBase.RemainingHpPercent}%, state {coopBase.State}");
+		// The same base-status broadcast WriteCoopBaseNoteMessage uses — the whole
+		// force sees the raid's result on their operation map, not just the raider.
+		foreach (Level member in ResourcesManager.GetOnlineAllianceMembers(alliance.AllianceId))
+		{
+			new UCS.Packets.Messages.Server.CoopBaseStatusMessage(member.Client)
+			{
+				CoopBase = coopBase
+			}.Send();
+		}
+		TryReportCoopMissionSummary(alliance);
+	}
+
+	// The operation's summary line for the task-force battle log: 24412 entry
+	// type 99 -> GameLogManager::addOrUpdateCoopMissionSummary (@0x230070), which
+	// REPLACES the entry carrying the same mission id instead of appending. One
+	// shared path for every completion trigger (GoHome settle, sabotage, attack
+	// launch) — TryMarkCoopSummaryReported keeps it single-shot per operation.
+	internal static void TryReportCoopMissionSummary(Alliance alliance)
+	{
+		if (alliance?.CoopMission?.Bases == null || alliance.CoopMission.Bases.Count == 0)
+		{
+			return;
+		}
+		if (!alliance.CoopMission.Bases.TrueForAll((CoopBase b) => b != null && b.State == 2))
+		{
+			return;
+		}
+		if (!TryMarkCoopSummaryReported(alliance.AllianceId, out Alliance completed))
+		{
+			return;
+		}
+		int attackCount = 0;
+		int sabotageCount = 0;
+		foreach (CoopBase b in completed.CoopMission.Bases)
+		{
+			if (b == null)
+			{
+				continue;
+			}
+			attackCount += b.AttackCount;
+			sabotageCount += b.SabotageCount;
+		}
+		CoopMissionSummaryStreamEntry summaryEntry = new CoopMissionSummaryStreamEntry
+		{
+			MissionId = completed.CoopMission.MissionId,
+			Difficulty = completed.CoopMission.Difficulty,
+			VpsGained = attackCount * 10 + sabotageCount * 5,
+			TotalVps = completed.Score + attackCount * 10 + sabotageCount * 5,
+			AttackCount = attackCount,
+			SabotageCount = sabotageCount,
+			ReportCount = attackCount + sabotageCount,
+			NewItemsCount = 0
+		};
+		ResourcesManager.SendAvatarStreamEntryToAllianceMembers(completed.AllianceId, summaryEntry);
+		Logger.Write($"[Alliance] coop mission {completed.CoopMission.MissionId} completed: summary entry sent (attacks={attackCount}, sabotages={sabotageCount}, players notified)");
 	}
 
 	public static bool TryGetCoopBase(long allianceId, int baseIndex, out Alliance alliance, out CoopBase coopBase)

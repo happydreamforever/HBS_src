@@ -70,11 +70,16 @@ internal class SabotageMessage : Message
 			},
 			ForceExecute = true
 		}.Send();
-		// 2. Refresh the tapped base on the operation map (hp bar / label).
-		new CoopBaseStatusMessage(Device)
+		// 2. Refresh the sabotaged base on EVERY member's operation map (hp bar /
+		//     label) — the 24165 handler swaps the CoopBase inside each client's
+		//     MessageManager+0x98 list, which is what CoopMapScreen renders from.
+		foreach (Level member in ResourcesManager.GetOnlineAllianceMembers(alliance.AllianceId))
 		{
-			CoopBase = coopBase
-		}.Send();
+			new CoopBaseStatusMessage(member.Client)
+			{
+				CoopBase = coopBase
+			}.Send();
+		}
 		// 3. Silent success — code -1 (>5 unsigned) just clears the pending lock.
 		new SabotageResultMessage(Device)
 		{
@@ -105,27 +110,8 @@ internal class SabotageMessage : Message
 			SabotagerAvatarID = avatar.UserID
 		};
 		ResourcesManager.SendAvatarStreamEntryToAllianceMembers(alliance.AllianceId, entry);
-		if (alliance.CoopMission?.Bases != null && alliance.CoopMission.Bases.Count > 0 && alliance.CoopMission.Bases.TrueForAll((CoopBase b) => b.State == 2) && AllianceManager.TryMarkCoopSummaryReported(alliance.AllianceId, out Alliance completedAlliance))
-		{
-			int attackCount = 0;
-			int sabotageCount = 0;
-			foreach (CoopBase b in completedAlliance.CoopMission.Bases)
-			{
-				attackCount += b.AttackCount;
-				sabotageCount += b.SabotageCount;
-			}
-			CoopMissionSummaryStreamEntry summaryEntry = new CoopMissionSummaryStreamEntry
-			{
-				MissionId = completedAlliance.CoopMission.MissionId,
-				Difficulty = completedAlliance.CoopMission.Difficulty,
-				VpsGained = attackCount * 10 + sabotageCount * 5,
-				TotalVps = completedAlliance.Score + attackCount * 10 + sabotageCount * 5,
-				AttackCount = attackCount,
-				SabotageCount = sabotageCount,
-				ReportCount = attackCount + sabotageCount,
-				NewItemsCount = 0
-			};
-			ResourcesManager.SendAvatarStreamEntryToAllianceMembers(completedAlliance.AllianceId, summaryEntry);
-		}
+		// A sabotage can be the blow that destroys the last standing base — the
+		// shared completion check reports the operation summary battle-log entry.
+		AllianceManager.TryReportCoopMissionSummary(alliance);
 	}
 }

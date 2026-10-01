@@ -55,6 +55,11 @@ internal class AttackCoopBaseMessage : Message
 			LevelJsonOverride = coopBase.LevelJson,
 			NpcGlobalIdOverride = coopBase.NpcGlobalId
 		}.Send();
+		// Arm the GoHome settle marker AFTER the 24133: NpcDataMessage.Encode
+		// overwrites PendingBattleTargetId with the tile LevelID, so the coop
+		// raid needs its own device fields (consumed in GoHomeMessage).
+		Device.PendingBattleIsCoop = true;
+		Device.PendingCoopBaseId = coopBase.BaseId;
 		// Consume the quota only once the battle payload is actually on the wire.
 		AllianceManager.TryMarkCoopAttackUsed(alliance.AllianceId, avatar.UserID, out _);
 		AllianceManager.SendCoopOwnAttacks(Device);
@@ -76,27 +81,9 @@ internal class AttackCoopBaseMessage : Message
 		{
 			CoopBase = coopBase.ToRealTime()
 		}.Send();
-		if (alliance.CoopMission?.Bases != null && alliance.CoopMission.Bases.Count > 0 && alliance.CoopMission.Bases.TrueForAll((CoopBase b) => b.State == 2) && AllianceManager.TryMarkCoopSummaryReported(alliance.AllianceId, out Alliance completedAlliance))
-		{
-			int attackCount = 0;
-			int sabotageCount = 0;
-			foreach (CoopBase b in completedAlliance.CoopMission.Bases)
-			{
-				attackCount += b.AttackCount;
-				sabotageCount += b.SabotageCount;
-			}
-			CoopMissionSummaryStreamEntry summaryEntry = new CoopMissionSummaryStreamEntry
-			{
-				MissionId = completedAlliance.CoopMission.MissionId,
-				Difficulty = completedAlliance.CoopMission.Difficulty,
-				VpsGained = attackCount * 10 + sabotageCount * 5,
-				TotalVps = completedAlliance.Score + attackCount * 10 + sabotageCount * 5,
-				AttackCount = attackCount,
-				SabotageCount = sabotageCount,
-				ReportCount = attackCount + sabotageCount,
-				NewItemsCount = 0
-			};
-			ResourcesManager.SendAvatarStreamEntryToAllianceMembers(completedAlliance.AllianceId, summaryEntry);
-		}
+		// A launch destroys nothing itself, but the target may already be the last
+		// standing base of an operation the sabotages finished — the shared check
+		// covers every completion path in one place.
+		AllianceManager.TryReportCoopMissionSummary(alliance);
 	}
 }
