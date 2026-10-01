@@ -127,23 +127,29 @@ public class CoopBase
 			//          frame flips to the destroyed artwork). Sending remaining/max —
 			//          equal on every fresh base — made the client declare the whole
 			//          operation over the moment it started.
-			//   int5 = same destroyed value: CoopMapScreen::update computes
+			//   int5 = attacks made against this base: CoopMapScreen::update computes
 			//          24166int3 − Σ(int5) and keeps the LIVE banner only while ≥ 1,
-			//          so with int3 = Σ max hp this delta is exactly the hp still
-			//          standing across the operation.
-			//   int6 = free counter (attacks).
+			//          so with 24166 int3 = the task force's total attacks this delta
+			//          is the attacks still unused — the banner flips to "operation
+			//          over" the moment every attack is spent (1 attack/member), which
+			//          also feeds the on-screen "Task Force attacks remaining".
+			//   int6 = free counter.
 			// Strings: the first string (+0x18) is the "under attack by" attacker name
 			// (CoopBase::getUnderAttackBy @0x31d856 reads +0x18), the LogicLong (+0x1c)
 			// the attacker id (getUnderAttackByID), the second string (+0x20) the display
-			// name (getName @0x31d85e). We never mark a base under attack ourselves.
+			// name (getName @0x31d85e). We never mark a base under attack ourselves —
+			// and the attacker name MUST go out as NULL (-1), not "": readString
+			// (@0x39e9bc) returns NULL only for length -1, and openContextMenu
+			// (@0x23c6d0) treats any non-null String in +0x18 as "someone is attacking
+			// this base", which blocked every ATTACK with "Base is under attack!".
 			List<byte> list = new List<byte>();
 			list.AddInt(TileIndex);
 			list.AddInt(RemainingHpPercent);
 			list.AddInt(WireDestroyedHp);
 			list.AddInt(WireMaxHp);
-			list.AddInt(WireDestroyedHp);
 			list.AddInt(AttackCount);
-			list.AddString("");
+			list.AddInt(AttackCount);
+			list.AddString(null);
 			list.AddBool(false);
 			list.AddString(Name ?? "");
 			list.AddRange(new CoopBaseNote(Note ?? "", NoteEditorName ?? "", 0).Encode);

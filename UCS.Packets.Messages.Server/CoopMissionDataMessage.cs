@@ -23,9 +23,11 @@ internal class CoopMissionDataMessage : Message
 	//          while no attack is in flight — the old MissionId (1..24) blocked every base.
 	//   int2 -> CoopState+0x04: CoopMapScreen::update (@0x23be82) cbz-diverges to
 	//          TID_CAN_NOT_ATTACK_COOP — must simply be non-zero while an op is live.
-	//   int3 -> CoopState+0x08: the hp pool anchor. update computes
-	//          int3 − Σ(CoopBase destroyedHp) and keeps the LIVE banner only while the
-	//          delta is ≥ 1, so int3 = Σ max hp makes the delta = hp still standing.
+	//   int3 -> CoopState+0x08: the task force's total attacks for this operation
+	//          (1 per member). update computes int3 − Σ(CoopBase attackCount) and
+	//          keeps the LIVE banner only while the delta is ≥ 1 — the delta is the
+	//          attacks still unused, and the client shows it as "Task Force attacks
+	//          remaining". Keep the units of int3 and CoopBase int5 identical.
 	//   int4 -> CoopState+0x0c: REMAINING SECONDS counted from THIS message — not an
 	//          epoch. receiveMessage zeroes GameMain+0x190 on every 24166 (@0x28219a),
 	//          GameMain::update adds dt each frame (@0x1a87b6), and getSecondsLeft
@@ -55,6 +57,7 @@ internal class CoopMissionDataMessage : Message
 		int hpPool = 0;
 		int destroyedHp = 0;
 		int destroyedBases = 0;
+		int attacksUsed = 0;
 		if (mission.Bases != null)
 		{
 			foreach (CoopBase coopBase in mission.Bases)
@@ -65,6 +68,7 @@ internal class CoopMissionDataMessage : Message
 				}
 				hpPool += coopBase.WireMaxHp;
 				destroyedHp += coopBase.WireDestroyedHp;
+				attacksUsed += Math.Max(0, coopBase.AttackCount);
 				if (coopBase.State == 2)
 				{
 					destroyedBases++;
@@ -75,9 +79,10 @@ internal class CoopMissionDataMessage : Message
 		int wireStart = CoopClientTime.GetActiveMissionWireStartTime(playerId, mission);
 		int serverNow = (int)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 		int remaining = Math.Max(0, mission.EndTime - serverNow);
+		int attackPool = Math.Max(1, alliance.Members?.Count ?? 1);
 		Data.AddInt(0);                    // int1 live-attack marker — MUST stay 0 (see header note)
 		Data.AddInt(wireStart);            // int2 non-zero while live (see header note)
-		Data.AddInt(hpPool);               // int3 total hp pool (see header note)
+		Data.AddInt(attackPool);           // int3 task-force attack pool (see header note)
 		Data.AddInt(remaining);            // int4 remaining seconds from this send
 		Data.AddInt(mission.MissionId - 1); // int5 mission name index (see header note)
 		Data.AddInt(0);
@@ -98,6 +103,6 @@ internal class CoopMissionDataMessage : Message
 			}
 		}
 		Data.AddInt(0);          // trailer -> MM+0x94, never read
-		Logger.Write($"[Alliance] CoopMissionData(24166) alliance={allianceId} player={playerId} mission={mission.MissionId} state={mission.State} destroyed={destroyedBases}/{mission.Bases?.Count ?? 0} hpStanding={hpPool - destroyedHp}/{hpPool} wireRemaining={remaining}s serverEnd={mission.EndTime}");
+		Logger.Write($"[Alliance] CoopMissionData(24166) alliance={allianceId} player={playerId} mission={mission.MissionId} state={mission.State} destroyed={destroyedBases}/{mission.Bases?.Count ?? 0} attacksLeft={attackPool - attacksUsed}/{attackPool} hpStanding={hpPool - destroyedHp}/{hpPool} wireRemaining={remaining}s serverEnd={mission.EndTime}");
 	}
 }
