@@ -18,6 +18,10 @@ public class AllianceMember
 	public int Role = 1;   // 1 MEMBER, 2 LEADER, 3 OFFICER, 4 COLEADER
 	public int Score;
 	public int Level;
+
+	// AllianceMemberEntry+0x44 (coopAttackStatus). Filled before 24301 encode.
+	[JsonIgnore]
+	public int CoopAttackStatus;
 }
 
 public class Alliance
@@ -42,6 +46,15 @@ public class Alliance
 	public AllianceMember GetMember(long avatarId) => Members.FirstOrDefault((AllianceMember m) => m.AvatarId == avatarId);
 
 	public AllianceMember Leader => Members.FirstOrDefault((AllianceMember m) => m.Role == 2) ?? Members.FirstOrDefault();
+
+	// 1 = attacks left, 0 = already attacked this operation (AllianceMemberEntry+0x44).
+	public void RefreshCoopAttackStatus()
+	{
+		foreach (AllianceMember m in Members)
+		{
+			m.CoopAttackStatus = AllianceManager.GetRemainingCoopAttacks(AllianceId, m.AvatarId);
+		}
+	}
 
 	// Refresh Level and Score for all members from in-memory player data.
 	// Call before encoding to ensure fresh stats.
@@ -367,7 +380,139 @@ public static class AllianceManager
 			{
 				return;
 			}
+			SanitizeCoopBaseStates(alliance.CoopMission);
+			RefreshCoopMissionAggregateState(alliance.CoopMission);
 			TryExpireCoopMission(alliance, save: true);
+			// Belt-and-suspenders: never leave a completed shell on the wire.
+			if (alliance.CoopMission != null && alliance.CoopMission.State == 2)
+			{
+				Logger.Write($"[Alliance] force-clearing completed coop mission alliance={alliance.AllianceId} mission={alliance.CoopMission.MissionId}");
+				ResetCoopMissionToIdle(alliance.CoopMission);
+				Save();
+			}
+			EnsureCoopAttackQuotaFresh(alliance, save: true);
+		}
+	}
+
+	// A started-but-untouched operation (someone hit START, then just looked
+	// around) is a stuck shell for 24 h: no base damaged, but the window is
+	// live so the client shows no operation cards. Clear it on login so the
+	// START flow comes back without waiting the whole window out.
+	public static void ResetStuckCoopMissionOnLogin(long allianceId)
+	{
+		lock (_lock)
+		{
+			EnsureLoaded();
+			if (_alliances == null || !_alliances.TryGetValue(allianceId, out Alliance alliance))
+			{
+				return;
+			}
+			CoopMissionState mission = alliance.CoopMission;
+			if (mission == null || mission.MissionId < 0)
+			{
+				return;
+			}
+			RefreshCoopMissionAggregateState(mission);
+			bool allDestroyed = mission.Bases != null && mission.Bases.Count > 0
+				&& mission.Bases.TrueForAll((CoopBase b) => b != null && b.State == 2);
+			bool noProgress = mission.Bases == null || mission.Bases.Count == 0
+				|| mission.Bases.All((CoopBase b) => b == null
+					|| (b.AttackCount == 0 && b.SabotageCount == 0 && b.State == 0 && b.RemainingHpPercent >= 100));
+			if (mission.State == 2 || mission.SummaryReported || allDestroyed || noProgress)
+			{
+				Logger.Write($"[Alliance] login reset coop mission alliance={allianceId} mission={mission.MissionId} state={mission.State} summary={mission.SummaryReported} allDestroyed={allDestroyed} noProgress={noProgress}");
+				ResetCoopMissionToIdle(mission);
+				Save();
+			}
+		}
+	}
+
+	internal static void ResetCoopMissionToIdle(CoopMissionState mission)
+	{
+		if (mission == null)
+		{
+			return;
+		}
+		mission.MissionId = -1;
+		mission.State = 0;
+		mission.StartTime = 0;
+		mission.EndTime = 0;
+		mission.Bases = new List<CoopBase>();
+		mission.AttackedPlayerIds = new List<long>();
+		mission.SummaryReported = false;
+	}
+
+	internal static void SanitizeCoopBaseStates(CoopMissionState mission)
+	{
+		if (mission?.Bases == null)
+		{
+			return;
+		}
+		foreach (CoopBase baseState in mission.Bases)
+		{
+			if (baseState == null)
+			{
+				continue;
+			}
+			if (baseState.State == 2 && baseState.RemainingHpPercent > 0 && baseState.RemainingHp > 0)
+			{
+				baseState.State = 0;
+			}
+		}
+	}
+
+	internal static void RefreshCoopMissionAggregateState(CoopMissionState mission)
+	{
+		if (mission == null || mission.MissionId < 0 || mission.Bases == null || mission.Bases.Count == 0)
+		{
+			return;
+		}
+		bool allDestroyed = mission.Bases.TrueForAll((CoopBase b) => b != null && b.State == 2);
+		if (allDestroyed)
+		{
+			mission.State = 2;
+			return;
+		}
+		if (mission.State == 2)
+		{
+			mission.State = 1;
+		}
+	}
+
+	// The attack quota is consumed when the raid is LAUNCHED; if the operation
+	// then shows no progress at all (nobody damaged anything), refund the
+	// marked players so a stray scout cannot lock them out for 24 h.
+	internal static void EnsureCoopAttackQuotaFresh(Alliance alliance, bool save)
+	{
+		CoopMissionState mission = alliance?.CoopMission;
+		if (mission == null || mission.MissionId < 0 || mission.State < 1)
+		{
+			return;
+		}
+		if (mission.Bases == null || mission.Bases.Count == 0)
+		{
+			return;
+		}
+		bool anyProgress = false;
+		foreach (CoopBase baseState in mission.Bases)
+		{
+			if (baseState == null)
+			{
+				continue;
+			}
+			if (baseState.AttackCount > 0 || baseState.State != 0 || baseState.RemainingHpPercent < 100)
+			{
+				anyProgress = true;
+				break;
+			}
+		}
+		if (!anyProgress && mission.AttackedPlayerIds != null && mission.AttackedPlayerIds.Count > 0)
+		{
+			mission.AttackedPlayerIds.Clear();
+			if (save)
+			{
+				Save();
+			}
 		}
 	}
 
@@ -617,6 +762,60 @@ public static class AllianceManager
 			alliance.CoopMission.SummaryReported = true;
 			Save();
 			return true;
+		}
+	}
+
+	// Console entry point, wired to ParserThread's "/coop" case:
+	//   /coop <userId> status   - dump the member's alliance + live operation
+	//   /coop <userId> reset    - clear the operation to idle NOW (the manual
+	//                             equivalent of waiting out the 24 h window),
+	//                             so operation cards/START come back on relogin.
+	internal static void HandleCoopConsole(string[] args)
+	{
+		// ParserThread splits on single spaces (empty entries for doubles);
+		// normalize before parsing.
+		string[] parts = string.Join(" ", args ?? new string[0]).Split(new char[]
+		{
+			' '
+		}, StringSplitOptions.RemoveEmptyEntries);
+		const string usage = "usage: /coop <userId> status | /coop <userId> reset";
+		if (parts.Length < 2 || !long.TryParse(parts[1], out long userId))
+		{
+			Logger.Say(usage);
+			return;
+		}
+		lock (_lock)
+		{
+			EnsureLoaded();
+			Alliance alliance = _alliances?.Values.FirstOrDefault((Alliance a) => a.GetMember(userId) != null);
+			if (alliance == null)
+			{
+				Logger.Say($"[Coop][console] player {userId} is not in any alliance");
+				return;
+			}
+			CoopMissionState mission = alliance.CoopMission;
+			if (parts.Length >= 3 && parts[2].Equals("reset", StringComparison.OrdinalIgnoreCase))
+			{
+				Logger.Say($"[Coop][console] reset alliance={alliance.AllianceId} '{alliance.AllianceName}' mission {mission?.MissionId ?? -1} state={mission?.State ?? 0} -> idle");
+				if (mission != null)
+				{
+					ResetCoopMissionToIdle(mission);
+				}
+				Save();
+				return;
+			}
+			int now = (int)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+			int remaining = mission != null && mission.MissionId >= 0 && mission.EndTime > now ? mission.EndTime - now : 0;
+			string attackedBy = mission?.AttackedPlayerIds == null ? "-" : string.Join(",", mission.AttackedPlayerIds);
+			Logger.Say($"[Coop][console] alliance={alliance.AllianceId} '{alliance.AllianceName}' mission={mission?.MissionId ?? -1} state={mission?.State ?? 0} endTime={mission?.EndTime ?? 0} remaining={remaining}s player={userId} attacksLeft={GetRemainingCoopAttacks(alliance.AllianceId, userId)} attackedBy=[{attackedBy}]");
+			if (mission?.Bases != null)
+			{
+				for (int i = 0; i < mission.Bases.Count; i++)
+				{
+					CoopBase b = mission.Bases[i];
+					Logger.Say($"[Coop][console]   base[{i}] id={b?.BaseId} state={b?.State} hp%={b?.RemainingHpPercent} atk={b?.AttackCount} sab={b?.SabotageCount} file={b?.LevelFile}");
+				}
+			}
 		}
 	}
 }

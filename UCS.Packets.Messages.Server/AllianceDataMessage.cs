@@ -18,7 +18,11 @@ internal class AllianceDataMessage : Message
 	internal override void Encode()
 	{
 		Alliance a = Alliance ?? new Alliance { AllianceId = Device.Player.Avatar.AllianceId, AllianceName = Device.Player.Avatar.AllianceName };
+		AllianceManager.PrepareCoopMissionForWire(a.AllianceId);
 		a.RefreshMemberStats();
+		// AllianceMemberEntry+0x44: 1 = attack left this operation. The client's
+		// member list and its own Attack-button gate read this slot.
+		a.RefreshCoopAttackStatus();
 		AllianceCodec.EncodeFullEntry(Data, a);
 	}
 }

@@ -98,10 +98,14 @@ internal class ParserThread
 					Logger.Say("/eval");
 					Logger.Say("/chrtest");
 					Logger.Say("/ach <userId> list | /ach <userId> set <row|action> <raw>   - achievement progress test");
+					Logger.Say("/coop <userId> status | /coop <userId> reset   - task-force operation state / instant reset");
 					Logger.Print("------------------------------------------------------------------------------>");
 					break;
 				case "ach":
 					Achievements.HandleConsole(array);
+					break;
+				case "coop":
+					UCS.Logic.Clan.AllianceManager.HandleCoopConsole(array);
 					break;
 				case "hashtag":
 					if (array.Length == 2)

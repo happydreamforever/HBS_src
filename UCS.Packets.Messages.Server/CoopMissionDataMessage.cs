@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UCS.Helpers.List;
 using UCS.Logic.Clan;
@@ -55,10 +56,13 @@ internal class CoopMissionDataMessage : Message
 				}
 			}
 		}
-		Data.AddInt(0);
-		Data.AddInt(mission.State);
-		Data.AddInt(destroyed);
-		Data.AddInt(mission.EndTime);
+		long playerId = Device.Player.Avatar.UserID;
+		int wireStart = CoopClientTime.GetActiveMissionWireStartTime(playerId, mission);
+		int wireEnd = CoopClientTime.GetActiveMissionWireEndTime(playerId, mission);
+		Data.AddInt(0);          // int1 live-attack marker — MUST stay 0 (see header note)
+		Data.AddInt(wireStart);  // int2 start time on the recipient's 24101 clock
+		Data.AddInt(destroyed);  // int3 destroyed-base count
+		Data.AddInt(wireEnd);    // int4 end time on the recipient's 24101 clock
 		Data.AddInt(0);
 		Data.AddInt(0);
 		Data.AddInt(mission.Bases?.Count ?? 0);
@@ -77,6 +81,7 @@ internal class CoopMissionDataMessage : Message
 				Data.AddRange(coopBase.Encode);
 			}
 		}
-		Data.AddInt(0);
+		Data.AddInt(0);          // trailer -> MM+0x94, never read
+		Logger.Write($"[Alliance] CoopMissionData(24166) alliance={allianceId} player={playerId} mission={mission.MissionId} state={mission.State} destroyed={destroyed}/{mission.Bases?.Count ?? 0} wireStart={wireStart} wireEnd={wireEnd} clientNow={CoopClientTime.GetUnixTime(playerId)} serverEnd={mission.EndTime} remaining={Math.Max(0, mission.EndTime - (int)DateTimeOffset.UtcNow.ToUnixTimeSeconds())}s");
 	}
 }

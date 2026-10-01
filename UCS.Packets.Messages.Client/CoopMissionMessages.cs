@@ -63,13 +63,18 @@ internal class StartCoopMissionMessage : Message
 			return;
 		}
 		Logger.Write($"[Alliance] StartCoopMission alliance={updated.AllianceId} mission={MissionId}");
+		// 24301 first (carries fresh coopAttackStatus at +0x44), then the catalog
+		// (24353 — the client loads MM+0x98 from it before applying 24166), then
+		// the live operation (24166), then the personal quota (24172).
+		updated.RefreshCoopAttackStatus();
 		foreach (Level member in ResourcesManager.GetOnlineAllianceMembers(updated.AllianceId))
 		{
-			new CoopMissionDataMessage(member.Client).Send();
 			new AllianceDataMessage(member.Client)
 			{
 				Alliance = updated
 			}.Send();
+			new CoopMissionConfigurationMessage(member.Client).Send();
+			new CoopMissionDataMessage(member.Client).Send();
 			AllianceManager.SendCoopOwnAttacks(member.Client);
 		}
 	}

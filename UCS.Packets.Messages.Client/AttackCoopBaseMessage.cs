@@ -32,6 +32,9 @@ internal class AttackCoopBaseMessage : Message
 			new AttackCoopBaseFailedMessage(Device) { Reason = 1 }.Send();
 			return;
 		}
+		// Expire/sanitize before the quota check so a stale window can't eat the
+		// player's single attack of the day.
+		AllianceManager.PrepareCoopMissionForWire(alliance.AllianceId);
 		if (AllianceManager.GetRemainingCoopAttacks(alliance.AllianceId, avatar.UserID) <= 0)
 		{
 			new AttackCoopBaseFailedMessage(Device) { Reason = 2 }.Send();
@@ -40,8 +43,6 @@ internal class AttackCoopBaseMessage : Message
 		Device.PlayerState = State.IN_BATTLE;
 		Device.PendingBattleTargetId = coopBase.BaseId;
 		Device.PendingBattleIsNpc = true;
-		AllianceManager.TryMarkCoopAttackUsed(alliance.AllianceId, avatar.UserID, out _);
-		AllianceManager.SendCoopOwnAttacks(Device);
 		Logger.Write($"[Alliance] AttackCoopBase player={avatar.UserID} alliance={alliance.AllianceId} base={CoopBaseIndex}");
 		new NpcDataMessage(Device)
 		{
@@ -51,6 +52,9 @@ internal class AttackCoopBaseMessage : Message
 			LevelFileOverride = string.IsNullOrEmpty(coopBase.LevelFile) ? "level/generate/harbor_empty.json" : coopBase.LevelFile,
 			NpcGlobalIdOverride = coopBase.NpcGlobalId
 		}.Send();
+		// Consume the quota only once the battle payload is actually on the wire.
+		AllianceManager.TryMarkCoopAttackUsed(alliance.AllianceId, avatar.UserID, out _);
+		AllianceManager.SendCoopOwnAttacks(Device);
 		CoopAttackStreamEntry entry = new CoopAttackStreamEntry
 		{
 			MissionId = alliance.CoopMission?.MissionId ?? -1,

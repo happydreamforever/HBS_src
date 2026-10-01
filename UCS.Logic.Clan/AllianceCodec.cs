@@ -92,7 +92,7 @@ public static class AllianceCodec
 		d.AddBool(false);                  // +48
 		d.AddInt(0);                       // +52
 		d.AddInt(0);                       // +64
-		d.AddInt(0);                       // +68
+		d.AddInt(m.CoopAttackStatus);      // +0x44 coopAttackStatus (1 = attack left this op)
 		// Conditional facebook LogicLong: ALWAYS send (1) + zero LogicLong.
 		// If we send bool(false), the client's decode skips the LogicLong and
 		// leaves the badge field as a null pointer. When the user clicks the
