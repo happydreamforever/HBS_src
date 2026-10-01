@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using UCS.Core;
 using UCS.Helpers.List;
 using UCS.Logic.Clan;
 using UCS.Logic.Manager;
