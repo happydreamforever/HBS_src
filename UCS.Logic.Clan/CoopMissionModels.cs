@@ -85,34 +85,63 @@ public class CoopBase
 
 	public int AttackCount { get; set; }
 
+	// Max hp as it goes on the wire. Fallbacks keep pre-MaxHp saves decodable.
+	[JsonIgnore]
+	public int WireMaxHp
+	{
+		get
+		{
+			if (MaxHp > 0)
+			{
+				return MaxHp;
+			}
+			if (RemainingHp > 0)
+			{
+				return RemainingHp;
+			}
+			return Math.Max(1, RemainingDefenses) * 100;
+		}
+	}
+
+	// Damage already dealt (the part of WireMaxHp that is gone). State == 2 means the
+	// battle flow already declared the base destroyed, so clamp it to the full pool
+	// even if RemainingHp never reached exactly 0.
+	[JsonIgnore]
+	public int WireDestroyedHp => State == 2 ? WireMaxHp : Math.Max(0, WireMaxHp - RemainingHp);
+
 	public byte[] Encode
 	{
 		get
 		{
 			// Matches libg CoopBase::encode: 6 int32, attacker name string, optional
 			// LogicLong, display name string, then CoopBaseNote (string, string, int32).
-			// Int semantics proven in CoopMapScreen::openContextMenu (@0x23c674) and
+			// Int semantics proven in CoopMapScreen::update (@0x23b5f0-0x23bf60) and
 			// CoopMapItem::update (@0x23995c):
 			//   int1 = tile index — CoopState::getCoopBase (@0x284b50) finds the tapped
 			//          base by comparing [+0] against the tile index;
 			//   int2 = hp percent — decreasing values trigger the damage animation
 			//          (@0x2399e4), 0 = destroyed;
-			//   int3/int4 = "current / max" hp pair, shown as one text (@0x239c58);
-			//          openContextMenu treats int3 == int4 as FULL HEALTH, which keeps the
-			//          "Base under attack!" flag off a fresh base. The old mapping sent
-			//          (State=0, RemainingHpPercent=100) there — mismatched on every base.
-			//   int5/int6 = free counters (sabotages / attacks).
+			//   int3 = hp already destroyed, int4 = max hp. The map/banner code sums
+			//          both over all bases and treats the PAIR AS EQUAL as "base fully
+			//          destroyed" (banner picks TID_COOP_ALL_BASES_DESTROYED, the tile
+			//          frame flips to the destroyed artwork). Sending remaining/max —
+			//          equal on every fresh base — made the client declare the whole
+			//          operation over the moment it started.
+			//   int5 = same destroyed value: CoopMapScreen::update computes
+			//          24166int3 − Σ(int5) and keeps the LIVE banner only while ≥ 1,
+			//          so with int3 = Σ max hp this delta is exactly the hp still
+			//          standing across the operation.
+			//   int6 = free counter (attacks).
 			// Strings: the first string (+0x18) is the "under attack by" attacker name
 			// (CoopBase::getUnderAttackBy @0x31d856 reads +0x18), the LogicLong (+0x1c)
 			// the attacker id (getUnderAttackByID), the second string (+0x20) the display
 			// name (getName @0x31d85e). We never mark a base under attack ourselves.
-			int maxHp = MaxHp > 0 ? MaxHp : RemainingHp;
 			List<byte> list = new List<byte>();
 			list.AddInt(TileIndex);
 			list.AddInt(RemainingHpPercent);
-			list.AddInt(RemainingHp);
-			list.AddInt(maxHp);
-			list.AddInt(SabotageCount);
+			list.AddInt(WireDestroyedHp);
+			list.AddInt(WireMaxHp);
+			list.AddInt(WireDestroyedHp);
 			list.AddInt(AttackCount);
 			list.AddString("");
 			list.AddBool(false);

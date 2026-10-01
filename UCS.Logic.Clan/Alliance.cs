@@ -394,10 +394,12 @@ public static class AllianceManager
 		}
 	}
 
-	// A started-but-untouched operation (someone hit START, then just looked
-	// around) is a stuck shell for 24 h: no base damaged, but the window is
-	// live so the client shows no operation cards. Clear it on login so the
-	// START flow comes back without waiting the whole window out.
+	// Clear only GENUINELY finished operations on login (aggregated State 2, summary
+	// already reported, or every base destroyed). A freshly started operation is a
+	// legal zero-progress state: with the relative remaining-seconds 24166 wire the
+	// client now counts it down properly, so wiping it here just deleted a live
+	// operation the player had paid intel to start (kkk's mission 8 disappeared
+	// this way). /coop <uid> reset remains the manual escape hatch.
 	public static void ResetStuckCoopMissionOnLogin(long allianceId)
 	{
 		lock (_lock)
@@ -415,12 +417,9 @@ public static class AllianceManager
 			RefreshCoopMissionAggregateState(mission);
 			bool allDestroyed = mission.Bases != null && mission.Bases.Count > 0
 				&& mission.Bases.TrueForAll((CoopBase b) => b != null && b.State == 2);
-			bool noProgress = mission.Bases == null || mission.Bases.Count == 0
-				|| mission.Bases.All((CoopBase b) => b == null
-					|| (b.AttackCount == 0 && b.SabotageCount == 0 && b.State == 0 && b.RemainingHpPercent >= 100));
-			if (mission.State == 2 || mission.SummaryReported || allDestroyed || noProgress)
+			if (mission.State == 2 || mission.SummaryReported || allDestroyed)
 			{
-				Logger.Write($"[Alliance] login reset coop mission alliance={allianceId} mission={mission.MissionId} state={mission.State} summary={mission.SummaryReported} allDestroyed={allDestroyed} noProgress={noProgress}");
+				Logger.Write($"[Alliance] login reset coop mission alliance={allianceId} mission={mission.MissionId} state={mission.State} summary={mission.SummaryReported} allDestroyed={allDestroyed}");
 				ResetCoopMissionToIdle(mission);
 				Save();
 			}
