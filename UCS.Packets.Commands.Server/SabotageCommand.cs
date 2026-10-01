@@ -44,10 +44,4 @@ internal class SabotageCommand : Command
 		Data.AddInt(Seed);
 		base.Encode();
 	}
-
-	internal override void Process()
-	{
-		Console.WriteLine($"BaseIndex        -> {BaseIndex}");
-		Console.WriteLine($"Seed             -> {Seed}");
-	}
 }
