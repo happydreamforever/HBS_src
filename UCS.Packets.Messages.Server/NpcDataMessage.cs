@@ -488,6 +488,18 @@ internal class NpcDataMessage : Message
 		Data.AddInt(LevelID);
 		Data.AddInt(CoopBaseTileIndex);
 		Data.AddBool(ScoutMode);
+		// The client's decode reads three more ints after the scout flag
+		// (NpcDataMessage::decode stores them at +0x50/+0x54/+0x58; none has an
+		// accessor and the ctor zeroes them). +0x50 feeds MessageManager+0x1c,
+		// +0x54 is threaded into the battle-entry call — stopping the buffer at
+		// the bool makes those reads run off the end and the attack crash on
+		// level load (garbage values; only heap luck made some battles survive).
+		// Ported from fix/loadout-cost-log 6c55088, which never merged here.
+		Data.AddInt(0);
+		Data.AddInt(LevelID);
+		Data.AddInt(0);
+		Logger.WriteDebug($"[NpcData] 24133 wire: npc_gid={num8}, tile={LevelID}, coop={CoopBaseTileIndex}, " +
+			$"scout={ScoutMode}, tail=0/{LevelID}/0, level='{text}' ({text2.Length} chars)");
 		Data.AddRange(TestValueManager.ReadJToken(jObject["NpcDataMessage_end"]));
 	}
 }
