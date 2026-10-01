@@ -7,8 +7,9 @@ namespace UCS.Logic.Clan;
 
 // One picked sabotage target, kept alive so the caller can remove it from the
 // stored level without re-parsing (the JArray positions ARE the wire contract —
-// see below).
-internal class SabotagePick
+// see below). Public because AllianceManager.TryExecuteCoopSabotage exposes it
+// as an out parameter.
+public class SabotagePick
 {
 	internal JObject Level;
 
