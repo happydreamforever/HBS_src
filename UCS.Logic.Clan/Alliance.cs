@@ -669,7 +669,7 @@ public static class AllianceManager
 	// TID_COOP_ALL_BASES_DESTROYED banner, and 24166int3 − Σ(int5) is the
 	// "Task Force attacks remaining" LIVE banner. Without this broadcast the raid
 	// stayed invisible: no hp drop, no destroyed tiles, no completion, anywhere.
-	public static void SettlePendingCoopBattle(Device device)
+	internal static void SettlePendingCoopBattle(Device device)
 	{
 		if (device?.Player?.Avatar == null || !device.PendingBattleIsCoop)
 		{
