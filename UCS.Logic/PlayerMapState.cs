@@ -332,9 +332,20 @@ internal sealed class PlayerMapState
 		list.AddInt(regionIndex);
 		list.AddInt(nodeIndex);
 		list.AddString(nodeName ?? string.Empty);
-		for (int i = 0; i < 5; i++)
+		// The five per-resource ints LogicMapNode::decode (0x2eea8a) reads into
+		// the node's LogicResourceBundle — the island popup's "Victory Reward:"
+		// rows and the battle's loot pool both read them through
+		// getTileLootAmount (0x2f13a4) / setLootForAttacker (0x2f7164). Only
+		// plain npc_base tiles carry a bundle (see NpcTileLoot).
+		bool isNpcBase = string.Equals(nodeName, "npc_base", StringComparison.Ordinal);
+		int[] tileLoot = isNpcBase ? NpcTileLoot.ForTile((long)(regionIndex << 8) + nodeIndex) : null;
+		for (int i = 0; i < ResourceBundleCount; i++)
 		{
-			list.AddInt(0);
+			list.AddInt(tileLoot != null && i < tileLoot.Length ? tileLoot[i] : 0);
+		}
+		if (tileLoot != null && tileLoot[1] + tileLoot[2] + tileLoot[3] + tileLoot[4] > 0)
+		{
+			Logger.WriteDebug($"[NpcTileLoot] tile {regionIndex << 8 | nodeIndex} loot g/w/s/i = {NpcTileLoot.Describe(tileLoot)}.");
 		}
 		list.AddInt((int)MapNodeTypeFromName(nodeName));
 		list.AddInt(GetNodeSubtype(region, nodeIndex, nodeName));

@@ -493,6 +493,21 @@ internal class NpcDataMessage : Message
 		}
 		// npc-attack reward chances: replicate what libg computes/rolls for this battle.
 		NpcAttackRewardChanceLog.Log(Device, LevelID, ScoutMode, num8, text2);
+		// battle-rewards: remember the served layout's building count so the
+		// GoHome settle rolls the per-building chance drops for the exact level
+		// the player fought (scouts keep the previous value's zero — they
+		// never raise IN_BATTLE, so the settle ignores them anyway).
+		if (!ScoutMode)
+		{
+			try
+			{
+				Device.PendingNpcBuildingCount = JObject.Parse(text2).Value<JArray>("buildings")?.Count ?? 0;
+			}
+			catch
+			{
+				Device.PendingNpcBuildingCount = 0;
+			}
+		}
 		Data.AddInt(num8);
 		Logger.WriteDebug($"最终的npc_global_id数值：{num8}");
 		Data.AddInt(LevelID);

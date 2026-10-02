@@ -70,6 +70,13 @@ internal class Device
 	internal long   PendingBattleTargetId    = 0L;
 	internal bool   PendingBattleIsNpc       = false;
 
+	// npc raid reward settle: the building count of the level 24133 actually
+	// served for the fight (captured in NpcDataMessage.Encode, attacks only).
+	// GoHomeMessage's settle rolls the per-building "chance to get" drops
+	// (NpcChanceLoot) against this exact layout — the client rolls them on the
+	// device per destroyed building and never reports the outcome.
+	internal int    PendingNpcBuildingCount  = 0;
+
 	// Coop (operation) raid tracking: set in AttackCoopBaseMessage right after the
 	// 24133 goes out — NpcDataMessage.Encode overwrites PendingBattleTargetId with
 	// the tile LevelID, so the coop raid needs its own marker — and consumed in
