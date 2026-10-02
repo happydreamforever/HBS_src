@@ -1,3 +1,4 @@
+using System;
 using UCS.Core;
 using UCS.Core.Network;
 using UCS.Files.CSV_Logic;
@@ -5,6 +6,7 @@ using UCS.Helpers.Binary;
 using UCS.Logic;
 using UCS.Logic.Clan;
 using UCS.Logic.Enums;
+using UCS.Logic.Manager;
 using UCS.Packets.Messages.Server;
 
 namespace UCS.Packets.Messages.Client;
