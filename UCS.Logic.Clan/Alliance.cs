@@ -894,6 +894,13 @@ public static class AllianceManager
 	//   /coop <userId> reset    - clear the operation to idle NOW (the manual
 	//                             equivalent of waiting out the 24 h window),
 	//                             so operation cards/START come back on relogin.
+	//   /coop <userId> refund   - give THAT member their one-attack-per-op quota
+	//                             back on the LIVE operation (removes them from
+	//                             AttackedPlayerIds only — base damage stays),
+	//                             then push 24172 to every online member so the
+	//                             ATTACK button returns without a relogin
+	//                             (the button gate is CoopState[+0x74], the slot
+	//                             24172 writes).
 	internal static void HandleCoopConsole(string[] args)
 	{
 		// ParserThread splits on single spaces (empty entries for doubles);
@@ -902,7 +909,7 @@ public static class AllianceManager
 		{
 			' '
 		}, StringSplitOptions.RemoveEmptyEntries);
-		const string usage = "usage: /coop <userId> status | /coop <userId> reset";
+		const string usage = "usage: /coop <userId> status | /coop <userId> reset | /coop <userId> refund";
 		if (parts.Length < 2 || !long.TryParse(parts[1], out long userId))
 		{
 			Logger.Say(usage);
@@ -926,6 +933,21 @@ public static class AllianceManager
 					ResetCoopMissionToIdle(mission);
 				}
 				Save();
+				return;
+			}
+			if (parts.Length >= 3 && parts[2].Equals("refund", StringComparison.OrdinalIgnoreCase))
+			{
+				if (mission?.AttackedPlayerIds == null || !mission.AttackedPlayerIds.Remove(userId))
+				{
+					Logger.Say($"[Coop][console] refund alliance={alliance.AllianceId} player={userId} -> nothing to refund (attacksLeft={GetRemainingCoopAttacks(alliance.AllianceId, userId)})");
+					return;
+				}
+				Save();
+				Logger.Say($"[Coop][console] refund alliance={alliance.AllianceId} player={userId} -> quota restored on mission {mission.MissionId}, pushing 24172 to online members");
+				foreach (Level member in ResourcesManager.GetOnlineAllianceMembers(alliance.AllianceId))
+				{
+					SendCoopOwnAttacks(member.Client);
+				}
 				return;
 			}
 			int now = (int)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
