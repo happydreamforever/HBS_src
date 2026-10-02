@@ -116,6 +116,19 @@ internal class CoopAttackStreamEntry : AvatarStreamEntry
 
 	public int AttackerNumberOnePosCounter;
 
+	// Replay stamping (round 4): the Watch Replay button on this entry's
+	// battle-log popover exists only when attackReplayId != 0, majorVersion
+	// == 30 and contentVersion == GameMain+0xc8 (the login-echoed
+	// ContentVersion) — BattleLogPopover::isReplayEnabled @0x229ea9. The id
+	// resolves through CoopRaidReplayStore when the client sends 14366.
+	public int AttackReplayId;
+
+	public int MajorVersion;
+
+	public int Build;
+
+	public int ContentVersion;
+
 	// See the type-99 note above: this override owns the whole 24412 wire. The
 	// type-30 layout chains THREE decoders, each contributing its own fields in
 	// order. The old CoC-style base.Encode emitted none of them, so the client
@@ -134,13 +147,23 @@ internal class CoopAttackStreamEntry : AvatarStreamEntry
 			list.AddLong(EntryID);         // +0x04
 			list.AddInt(0);                // +0x08 age
 			list.AddBoolBits(false, false); // +0x0c/+0x0d — 2 bits, one byte
-			// BattleReportStreamEntry::decode (@0x32522e)
-			list.AddInt(TileIndex);        // +0x24 tile — getEventIndexForStreamEntry returns -1 for type 30 (no table lookup)
+			// BattleReportStreamEntry::decode (@0x32522e), in wire order:
+			// int -> +0x24 tile (getEventIndexForStreamEntry returns -1 for
+			// type 30, no table lookup), string -> +0x10 battle-log JSON,
+			// int -> +0x18 majorVersion, int -> +0x1c build, int -> +0x20
+			// contentVersion, bool replayIdPresent + (when true) int ->
+			// +0x14 attackReplayId. isReplayEnabled (@0x229ea9) needs
+			// +0x14 != 0, +0x18 == 30 and +0x20 == GameMain+0xc8.
+			list.AddInt(TileIndex);        // +0x24 tile
 			list.AddString(null);          // +0x10 battle-log JSON — NULL (wire -1) => getBattleLogJSON (@0x3252dd) returns 0, ctor skips the parse branch
-			list.AddInt(0);                // +0x18
-			list.AddInt(0);                // +0x1c
-			list.AddInt(0);                // +0x20
-			list.AddBool(false);           // no second avatar long => +0x14 stays 0 (lone bool: full byte is safe, the next int re-aligns)
+			list.AddInt(MajorVersion);     // +0x18 — 30 = the coop marker isReplayEnabled wants
+			list.AddInt(Build);            // +0x1c
+			list.AddInt(ContentVersion);   // +0x20 — the sender device's login ContentVersion
+			list.AddBool(AttackReplayId > 0);
+			if (AttackReplayId > 0)
+			{
+				list.AddInt(AttackReplayId); // +0x14
+			}
 			// CoopAttackStreamEntry::decode (@0x3253ac)
 			list.AddInt(-1);               // +0x28 unread; -1 = the ctor default
 			list.AddInt(MissionId);        // +0x2c
@@ -165,6 +188,10 @@ internal class CoopAttackStreamEntry : AvatarStreamEntry
 			saveToJObject["AttackerLevel"] = AttackerLevel;
 			saveToJObject["AttackerScore"] = AttackerScore;
 			saveToJObject["AttackerNumberOnePosCounter"] = AttackerNumberOnePosCounter;
+			saveToJObject["AttackReplayId"] = AttackReplayId;
+			saveToJObject["MajorVersion"] = MajorVersion;
+			saveToJObject["Build"] = Build;
+			saveToJObject["ContentVersion"] = ContentVersion;
 			return saveToJObject;
 		}
 	}
@@ -184,6 +211,10 @@ internal class CoopAttackStreamEntry : AvatarStreamEntry
 		AttackerLevel = jobj.Value<int>("AttackerLevel");
 		AttackerScore = jobj.Value<int>("AttackerScore");
 		AttackerNumberOnePosCounter = jobj.Value<int>("AttackerNumberOnePosCounter");
+		AttackReplayId = jobj.Value<int>("AttackReplayId");
+		MajorVersion = jobj.Value<int>("MajorVersion");
+		Build = jobj.Value<int>("Build");
+		ContentVersion = jobj.Value<int>("ContentVersion");
 	}
 }
 

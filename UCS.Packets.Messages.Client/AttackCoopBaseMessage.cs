@@ -60,6 +60,12 @@ internal class AttackCoopBaseMessage : Message
 		// raid needs its own device fields (consumed in GoHomeMessage).
 		Device.PendingBattleIsCoop = true;
 		Device.PendingCoopBaseId = coopBase.BaseId;
+		// Start the raid recording: the id rides the type-30 battle-log entry
+		// below (the client's Watch Replay button sends 14366 with it), the raw
+		// 14102 command slices accumulate on the device, and the GoHome settle
+		// freezes them into CoopRaidReplayStore.
+		long replayId = CoopRaidReplayStore.Begin(Device, alliance.AllianceId, coopBase.BaseId,
+			coopBase.TileIndex, avatar.UserID, coopBase.LevelJson);
 		// Consume the quota only once the battle payload is actually on the wire.
 		AllianceManager.TryMarkCoopAttackUsed(alliance.AllianceId, avatar.UserID, out _);
 		AllianceManager.SendCoopOwnAttacks(Device);
@@ -71,7 +77,14 @@ internal class AttackCoopBaseMessage : Message
 			AttackerName = avatar.AvatarName ?? "",
 			AttackerLevel = avatar.AvatarLevel,
 			AttackerScore = avatar.m_vScore,
-			AttackerNumberOnePosCounter = avatar.NumberOnePosCounter
+			AttackerNumberOnePosCounter = avatar.NumberOnePosCounter,
+			// Battle-log replay stamp: majorVersion 30 is the coop marker and
+			// contentVersion must equal the sender's login echo or the client
+			// hides the Watch Replay button (isReplayEnabled @0x229ea9).
+			AttackReplayId = (int)replayId,
+			MajorVersion = 30,
+			Build = 0,
+			ContentVersion = Device.LoginContentVersion
 		};
 		// Rides 24412, NOT 24312: the alliance stream factory only builds types
 		// 2..6 and derefs a null result unchecked; the avatar factory builds

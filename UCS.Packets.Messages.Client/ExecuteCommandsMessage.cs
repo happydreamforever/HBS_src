@@ -4,6 +4,7 @@ using System.Linq;
 using UCS.Core;
 using UCS.Core.Network;
 using UCS.Helpers.Binary;
+using UCS.Logic.Clan;
 using UCS.Logic.Enums;
 using UCS.Packets.Messages.Server;
 
@@ -54,6 +55,12 @@ internal class ExecuteCommandsMessage : Message
 			using Reader reader = new Reader(Commands);
 			for (int i = 0; i < Count; i++)
 			{
+				// Coop raid recording (PendingReplayCommands is armed only by
+				// AttackCoopBaseMessage): slice out each command's raw wire bytes —
+				// the id int plus its payload, exactly as the client wrote them.
+				// LogicCommandManager::decodeCommand reads the same format back
+				// during replay, so the slices replay byte-for-byte.
+				long commandStart = Device.PendingReplayCommands != null ? reader.BaseStream.Position : 0;
 				int num = reader.ReadInt32();
 				if (CommandFactory.Commands.ContainsKey(num))
 				{
@@ -63,6 +70,13 @@ internal class ExecuteCommandsMessage : Message
 						command.Decode();
 						command.Process();
 						LCommands.Add(command);
+					}
+					if (Device.PendingReplayCommands != null)
+					{
+						int length = (int)(reader.BaseStream.Position - commandStart);
+						byte[] slice = new byte[length];
+						Array.Copy(Commands, commandStart, slice, 0, length);
+						CoopRaidReplayStore.Capture(Device, SubTick, slice);
 					}
 				}
 				else

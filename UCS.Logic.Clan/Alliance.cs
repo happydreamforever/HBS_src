@@ -680,6 +680,11 @@ public static class AllianceManager
 		device.PendingCoopBaseId = 0;
 		device.PendingBattleTargetId = 0L;
 		device.PendingBattleIsNpc = false;
+		// Freeze the raid recording into the store BEFORE the settle: idempotent
+		// (no-op without an armed PendingCoopReplayId), and the Watch Replay id on
+		// the battle-log entry resolves even if the base settle below no-ops
+		// because the operation ended mid-raid.
+		CoopRaidReplayStore.Finish(device);
 		long allianceId = device.Player.Avatar.AllianceId;
 		long playerId = device.Player.Avatar.UserID;
 		if (!TryRegisterCoopAttack(allianceId, baseId, out Alliance alliance, out CoopBase coopBase))

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Net.Sockets;
 using System.Threading;
 using UCS.Core;
@@ -76,6 +77,22 @@ internal class Device
 	// signal the server gets).
 	internal bool   PendingBattleIsCoop      = false;
 	internal int    PendingCoopBaseId        = 0;
+
+	// Coop raid replay recording: PendingCoopReplayId is armed in
+	// AttackCoopBaseMessage together with the battle markers, the raw 14102
+	// command blobs land in PendingReplayCommands (ExecuteCommandsMessage), and
+	// GoHomeMessage's settle freezes the store entry. The type-30 battle-log
+	// entry carries the same id, so the client's Watch Replay (14366) resolves
+	// to the recorded raid.
+	internal long   PendingCoopReplayId      = 0;
+	internal List<byte[]> PendingReplayCommands;
+	internal int    PendingReplayEndSubtick  = 0;
+
+	// The ContentVersion the client sent at login (Authentication 10101); the
+	// server echoes it back on 20104, and the client holds it at GameMain+0xc8.
+	// BattleLogPopover::isReplayEnabled (@0x229ea9) only shows the Watch Replay
+	// button on a type-30 entry whose contentVersion field equals that value.
+	internal int    LoginContentVersion      = 0;
 
 	// Set true after the first ExecuteCommandsMessage (14102) is processed.
 	// Used to notify the client app that gameplay has started and loading is done.

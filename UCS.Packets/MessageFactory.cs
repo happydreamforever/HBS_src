@@ -202,6 +202,10 @@ internal class MessageFactory
 				typeof(WriteCoopBaseNoteMessage)
 			},
 			{
+				14366,
+				typeof(CoopBattleReplayRequestMessage)
+			},
+			{
 				15004,
 				typeof(CoopRequestLiveReplayMessage)
 			},

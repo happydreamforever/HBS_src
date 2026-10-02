@@ -92,6 +92,9 @@ internal class Authentication : Message
 		UserToken = Reader.ReadString();
 		MajorVersion = Reader.ReadInt32();
 		ContentVersion = Reader.ReadInt32();
+		// Echoed back on 20104 and held client-side at GameMain+0xc8;
+		// BattleLogPopover::isReplayEnabled compares type-30 entries against it.
+		Device.LoginContentVersion = ContentVersion;
 		MinorVersion = Reader.ReadInt32();
 		MasterHash = Reader.ReadString();
 		UDID = Reader.ReadString();
