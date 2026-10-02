@@ -18,9 +18,13 @@ internal class CoopMissionDataMessage : Message
 	// Wire order proven in libg MessageManager::receiveMessage @0x28219e (24166 handler,
 	// service node type 9): the 6 header ints are copied to MessageManager+0x74/78/7c/80/
 	// 8c/90 — the embedded CoopState — and the trailer int to MM+0x94. Readers:
-	//   int1 -> CoopState+0x00: live-attack marker; CoopMapScreen::openContextMenu
-	//          (@0x23c6a0) arms the "Base under attack!" flag when it is > 0. MUST be 0
-	//          while no attack is in flight — the old MissionId (1..24) blocked every base.
+	//   int1 -> CoopState+0x00: the SAME slot 24172's int writes (handler @0x2822b0).
+	//          It is the coop ATTACK button's gate, not an "under attack" blocker
+	//          (round-2 RE, try_20): openContextMenu (@0x23c692) needs int1 > 0 —
+	//          next to the op being live and the base not destroyed — before the
+	//          PlayerActionMenu ctor adds the ATTACK button. We keep 0 HERE because
+	//          24172 always follows this message (login + START broadcast) and
+	//          carries the authoritative remaining-attacks value.
 	//   int2 -> CoopState+0x04: CoopMapScreen::update (@0x23be82) cbz-diverges to
 	//          TID_CAN_NOT_ATTACK_COOP — must simply be non-zero while an op is live.
 	//   int3 -> CoopState+0x08: the task force's total attacks for this operation
