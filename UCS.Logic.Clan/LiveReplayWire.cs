@@ -106,7 +106,7 @@ internal static class LiveReplayWire
 		string trimmed = value.Replace(" ", "").Replace("\n", "").Replace("\r", "").Replace("\t", "");
 		if (trimmed.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
 		{
-			trimmed = trimmed[2..];
+			trimmed = trimmed.Substring(2);
 		}
 
 		if (trimmed.Length % 2 != 0)
