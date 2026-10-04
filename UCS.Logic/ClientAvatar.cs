@@ -17,7 +17,10 @@ internal class ClientAvatar : Avatar
 {
 	private const long HammermanTestPlayerId = 100026L;
 
-	private const int HammermanEventIndex = 7;
+	// internal: the Hammerman replay machinery (HammermanArmyPredictor /
+	// HammermanEventManager) resolves the same events.csv row the panel is
+	// generated from.
+	internal const int HammermanEventIndex = 7;
 
 	private const int HammermanEventProgress = 1;
 
