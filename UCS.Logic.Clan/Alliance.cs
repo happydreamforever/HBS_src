@@ -5,6 +5,7 @@ using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UCS.Core;
+using UCS.Database;
 using UCS.Core.Network;
 using UCS.Helpers.List;
 using UCS.Logic.Clan.StreamEntry.Entries;
@@ -747,6 +748,14 @@ public static class AllianceManager
 			NewItemsCount = 0
 		};
 		ResourcesManager.SendAvatarStreamEntryToAllianceMembers(completed.AllianceId, summaryEntry);
+		// Same persistence rule as the attack/sabotage entries: without a row
+		// in the activity store the summary never reaches the "Active" tab
+		// after a relogin.
+		string summaryData = summaryEntry.SaveToJObject.ToString(Newtonsoft.Json.Formatting.None);
+		foreach (AllianceMember member in completed.Members)
+		{
+			ActivityLogManager.StoreActivityForActivityLog(member.AvatarId, 1, summaryData, summaryEntry.EntryID, true);
+		}
 		Logger.Write($"[Alliance] coop mission {completed.CoopMission.MissionId} completed: summary entry sent (attacks={attackCount}, sabotages={sabotageCount}, players notified)");
 	}
 

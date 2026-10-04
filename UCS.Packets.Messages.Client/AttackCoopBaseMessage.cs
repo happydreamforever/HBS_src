@@ -1,5 +1,6 @@
 using System;
 using UCS.Core;
+using UCS.Database;
 using UCS.Core.Network;
 using UCS.Helpers.Binary;
 using UCS.Logic.Clan.StreamEntry.Entries;
@@ -90,6 +91,17 @@ internal class AttackCoopBaseMessage : Message
 		// 2..6 and derefs a null result unchecked; the avatar factory builds
 		// type 30 and null-checks.
 		ResourcesManager.SendAvatarStreamEntryToAllianceMembers(alliance.AllianceId, entry);
+		// The live push only reaches members online RIGHT NOW — the "Active"
+		// tab itself is rebuilt from the activity store (24411 reads
+		// ActivityLogManager), so persist one row per member or the entry
+		// vanishes at the next panel refresh. The entry's own id goes out as
+		// the shared sequence, so every rebuilt copy keeps the EntryID the
+		// live push already carried (and the Watch Replay stamp stays valid).
+		string entryData = entry.SaveToJObject.ToString(Newtonsoft.Json.Formatting.None);
+		foreach (AllianceMember member in alliance.Members)
+		{
+			ActivityLogManager.StoreActivityForActivityLog(member.AvatarId, 1, entryData, entry.EntryID, true);
+		}
 		new CoopBaseRealTimeStatusMessage(Device)
 		{
 			CoopBase = coopBase.ToRealTime()

@@ -2,6 +2,7 @@ using System;
 using UCS.Core;
 using UCS.Core.Network;
 using UCS.Helpers.Binary;
+using UCS.Database;
 using UCS.Logic.Clan.StreamEntry.Entries;
 using UCS.Logic;
 using UCS.Logic.Clan;
@@ -110,6 +111,14 @@ internal class SabotageMessage : Message
 			SabotagerAvatarID = avatar.UserID
 		};
 		ResourcesManager.SendAvatarStreamEntryToAllianceMembers(alliance.AllianceId, entry);
+		// Persist like the attack entry: the "Active" tab rebuilds from the
+		// activity store (24411), so the live-only 24412 above disappears at
+		// the next panel refresh without this.
+		string entryData = entry.SaveToJObject.ToString(Newtonsoft.Json.Formatting.None);
+		foreach (AllianceMember member in alliance.Members)
+		{
+			ActivityLogManager.StoreActivityForActivityLog(member.AvatarId, 1, entryData, entry.EntryID, true);
+		}
 		// A sabotage can be the blow that destroys the last standing base — the
 		// shared completion check reports the operation summary battle-log entry.
 		AllianceManager.TryReportCoopMissionSummary(alliance);
