@@ -51,17 +51,29 @@ internal class UpgradeBuildingCommand : Command
 		if (IsInstant)
 		{
 			// 客户端 LogicUpgradeBuildingCommand::execute (libg 0x2b6ffa) 的秒升收费：
-			//   resD  = calculateResourceDiamondCost(cost, cost)   0x2b7066 —— 按下一级
-			//           完整造价买断(needed=have=cost, 比例恒为 1, 与钱包无关)
-			//   spdD  = getSpeedUpCostUpgradeBuildings(T, T)       0x2b708a —— 全程加速费
-			//   total = resD + spdD;  useDiamonds(total)           0x2b7090/0x2b70aa
-			// 旧代码这里一分钱钻石都不收 —— 客户端弹窗有价、服务器免费, 就是两边对不上的原因。
-			int[] cost = GamePlayUtil.BuildCostToArray(globalID, currentLevel);
+			//   cost = getBuildCostInThisBase(getUpgradeLevel() + 1)   0x2b7056
+			//   resD = calculateResourceDiamondCost(cost, cost)        0x2b7066 —— 买断, 与钱包无关
+			//   spdD = getSpeedUpCostUpgradeBuildings(T, T)            0x2b708a —— T = getConstructionTime(目标级)
+			//   useDiamonds(resD + spdD)                               0x2b70aa
+			// 关键: getBuildCostInThisBase/getConstructionTime 的入参直接当 csv 行号用
+			// (0x2daa0e / 0x2bdbc8 都是 data 行 [level])，而命令传的是 upgradeLevel+1 ——
+			// 即【目标级那一行】。设备实测 (狙击塔 17 级, json lvl 行 265):
+			//   行 265 = 910000/810000/360000 + 14h -> 1908 (服务器旧算法)
+			//   行 266 = 1320000/1090000/690000 + 16h -> 2304+202 = 2506 = 设备实扣
+			var buildingDef = (Buildings)CSVManager.Tables.GetWithGlobalID(globalID);
+			if (targetLevel >= buildingDef.LevelCount)
+			{
+				Console.WriteLine($"UpgradeBuildingCommand: building {globalID} already at max level");
+				return;
+			}
+			int[] cost = GamePlayUtil.BuildCostToArray(globalID, targetLevel);
+			int instantTime = GamePlayUtil.BuildTimeToSeconds(globalID, targetLevel);
+			if (instantTime < 1) instantTime = 1;
 			MapCost(cost, out int goldCost, out int woodCost, out int stoneCost, out int ironCost);
 			int resourcePart = GamePlayUtil.getResourceBundlePrice(goldCost, woodCost, stoneCost, ironCost);
-			int speedUpPart = GamePlayUtil.getSpeedUpCostUpgradeBuildings(totalTime, totalTime);
+			int speedUpPart = GamePlayUtil.getSpeedUpCostUpgradeBuildings(instantTime, instantTime);
 			int diamondCost = resourcePart + speedUpPart;
-			Console.WriteLine($"BuildCost -> gold:{goldCost} wood:{woodCost} stone:{stoneCost} iron:{ironCost} time:{totalTime}s");
+			Console.WriteLine($"BuildCost (lvl row {targetLevel}) -> gold:{goldCost} wood:{woodCost} stone:{stoneCost} iron:{ironCost} time:{instantTime}s");
 			Console.WriteLine($"DiamondCost -> {diamondCost} (resources {resourcePart} + speedup {speedUpPart})");
 			if (Device.Player.Avatar.Resource_Diamonds < diamondCost)
 			{
@@ -72,9 +84,8 @@ internal class UpgradeBuildingCommand : Command
 
 			buildingObj["lvl"] = targetLevel;
 			if (buildingObj["const_t"] != null) buildingObj.Remove("const_t");
-			var buildingData = (Buildings)CSVManager.Tables.GetWithGlobalID(globalID);
-			if (buildingData.XpGain != null && targetLevel < buildingData.XpGain.Length)
-				Device.Player.Avatar.AvatarExp += buildingData.XpGain[targetLevel];
+			if (buildingDef.XpGain != null && targetLevel < buildingDef.XpGain.Length)
+				Device.Player.Avatar.AvatarExp += buildingDef.XpGain[targetLevel];
 			PlayerSaveMysqlMirror.Save(Device.Player);
 		}
 		else
