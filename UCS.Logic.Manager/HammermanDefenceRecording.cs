@@ -85,7 +85,7 @@ internal static class HammermanDefenceRecording
 		{
 			// the captured replay's end marker: {ct:606, c:{base:{t}}} only
 			entry = Cmd(606, hero.ExecuteSubTick, 0);
-			entry["c"].Remove("d");
+			((JObject)entry["c"]).Remove("d");
 		}
 
 		if (entry == null)
