@@ -8,39 +8,36 @@ using UCS.Packets.Commands.Client.Battle;
 
 namespace UCS.Logic.Manager;
 
-// Hammerman Strikes Back LIVE defence recording.
+// Hammerman Strikes Back LIVE defence recording (OPT-IN).
 //
 // The 30.125 client fights the native defence itself (LogicGameMode::
 // startHammermanAttack -> LogicNpcAttack, game-mode state 2) and — because
 // GameMode::sendEndTurn (0x28abe8) only suppresses the turn stream at state 5
-// (replay) — streams EVERY executed battle command back to the server in
+// (replay) — would stream EVERY executed battle command back to the server in
 // 14102 EndClientTurn batches, exactly as the tutorial's defence does
 // (LogicNpcAttack::placeTutorialLandingBoat feeds the same LogicCommandManager
 // pipeline). The AI's moves are ordinary commands:
 //   LogicNpcAttack::placeHammermanLandingBoats -> addCommand(605)
 //   LogicNpcAttack::shootArtillery              -> addCommand(604)
-// each carrying its own execution sub-tick as the trailing wire int, so the
-// recording below replays with the client's own timing, byte-exact per command.
+// each carrying its own execution sub-tick as the trailing wire int, so a
+// recording replays with the client's own timing, byte-exact per command.
 //
-// Flow: StartHammerManAttackMessage arms the capture (live mode: NO 24114 is
-// sent, so the client's native defence is not preempted) ->
-// ExecuteCommandsMessage records each battle command in replay-JSON form ->
-// GoHomeMessage (or the next 14185 after a crash) finishes the recording into
-// Saves/hammerman/<uid>_stage<N>.json. HomeBattleReplayDataMessage then
-// prefers the recorded commands over the Config/hammerman_replay.json ladder
-// whenever a recording exists for the armed stage.
-//
-// Rollback: creating Config/hammerman_replay_only.flag restores the round-4
-// behaviour (answer the Defend press with the canned 24114 immediately).
-// The round-3 native attempt crashed on device (GLThread, during the battle
-// load) — if that reproduces, the flag is the zero-rebuild way back.
+// On the test device this native path ABORTS during the battle load — round 3b
+// and round 5 both crashed identically (SIGABRT in GLThread via libhoudini,
+// two presses 27 s apart, zero 14102s streamed before death), so live capture
+// is NOT the default: the Defend press is answered with the round-4 canned
+// 24114 unless Config/hammerman_live_capture.flag exists. Everything below
+// stays armed for the day the crash is solved: create the flag and every
+// press records; the recordings then override the synthetic ladder in 24114
+// (HomeBattleReplayDataMessage), so the machinery is useful even mixed —
+// legacy presses serve whatever a live experiment managed to record.
 internal static class HammermanDefenceRecording
 {
 	private const string RecordingDir = "Saves/hammerman";
 
-	internal static bool LegacyModeEnabled()
+	internal static bool LiveCaptureEnabled()
 	{
-		return File.Exists("Config/hammerman_replay_only.flag");
+		return File.Exists("Config/hammerman_live_capture.flag");
 	}
 
 	// StartHammerManAttackMessage: arm the device-side capture for this stage.

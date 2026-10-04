@@ -48,18 +48,19 @@ internal class StartHammerManAttackMessage : Message
         // by Arm; SettleIfArmed above already handled the previous one).
         HammermanDefence.Arm(avatar);
 
-        if (HammermanDefenceRecording.LegacyModeEnabled())
+        // DEFAULT (device-proven, round 4): answer the press with the 24114
+        // replay, preempting the client's native defence before it can run.
+        // The native path aborts on the test device during the battle load —
+        // rounds 3b and 5 crashed identically (SIGABRT in GLThread via
+        // libhoudini, zero commands streamed) — so live capture is OPT-IN.
+        if (!HammermanDefenceRecording.LiveCaptureEnabled())
         {
-            // Rollback path (Config/hammerman_replay_only.flag): the round-4
-            // behaviour — answer the press with the canned 24114 replay,
-            // preempting the client's native defence before it can run.
             if (!HammermanEventManager.ReplayConfigExists())
             {
                 Logger.WriteDebug($"StartHammerManAttack: missing {HammermanEventManager.ReplayConfigPath}");
                 new HomeBattleReplayFailedMessage(Device) { Reason = 0 }.Send();
                 return;
             }
-            Logger.Write($"StartHammerManAttack: legacy replay defence for player {playerId} (flag set)");
             new HomeBattleReplayDataMessage(Device)
             {
                 TargetPlayerId = playerId,
@@ -68,14 +69,13 @@ internal class StartHammerManAttackMessage : Message
             return;
         }
 
-        // LIVE capture (default): send nothing. The client fights the native
-        // defence itself (game-mode state 2) and streams every AI command back
-        // in 14102 turn batches — ExecuteCommandsMessage records them and
-        // GoHomeMessage finishes the recording, which the NEXT 24114 for this
-        // stage serves as the replay. Round-3b warning: this native path
-        // crashed on the device once (GLThread during the battle load); if it
-        // reproduces, create Config/hammerman_replay_only.flag for the
-        // zero-rebuild rollback to the replay answer above.
+        // OPT-IN live capture (Config/hammerman_live_capture.flag): send
+        // nothing. The client fights the native defence itself (game-mode
+        // state 2) and streams every AI command back in 14102 turn batches —
+        // ExecuteCommandsMessage records them and GoHomeMessage finishes the
+        // recording, which the NEXT 24114 for this stage serves as the replay.
+        // WARNING: this is the path that aborts on the test device; expect the
+        // GLThread SIGABRT until the crash is root-caused.
         Device.PendingBattleIsNpc = false;
         Device.PendingBattleIsCoop = false;
         Device.PendingCoopBaseId = 0;
