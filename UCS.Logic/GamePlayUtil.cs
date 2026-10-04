@@ -4,23 +4,52 @@ using UCS.Files.CSV_Logic;
 
 namespace UCS.Logic;
 
+// 资源/加速钻石定价 —— 30.125 libg.so 的精确移植。
+//
+// 之前这组公式有两个错误，客户端弹窗价格和服务器扣费对不上（钱包越多差得越大）：
+//   1) 定价基准错了。客户端买资源收的是
+//        LogicBuyResourceBundleCommand::execute (0x2ad15d):
+//          missing_i = cost_i - wallet_i           (只收 >= 1 的缺口, 0x2ad1dc)
+//          price     = calculateResourceDiamondCost(missing, cost)   (0x2ad232)
+//        即每个资源 getResourceDiamondCost(gid, missing_i, cost_i) —— have 参数是【完整造价
+//        cost_i】，先按 cost_i 算出基准价，再乘 missing/cost 比例。旧代码传的是
+//        (missing, missing)：比例恒为 1，等于按缺口全额收费，钱包大时严重超收。
+//   2) 比例舍入结构错了。libg (0x2fb35c..0x2fb376) 是
+//        ratio = 200 * needed / have          (先整除取整!)
+//        result = base * ratio / 200          (再整除)
+//      比例先量化到 1/200 步长；旧代码用 274877907000 定点数一步算全精度，结果不同。
+//      另外 /200 缩档阈值是 have > 10000000（0x2fb33c: 0x5F5E100），旧代码写成 1000000。
+//
+// 验证过的数值（gold, 含 RESOURCE_BUYING_COIN_MULTIPLIER=50 折半）：
+//   buy 1000 -> 2, 10000 -> 14, 100000 -> 81（大额档）, 1000000 -> 872, 14000000 -> 2627。
 internal class GamePlayUtil
 {
-	private const int CONST_616 = 16;
-
-	private const int CONST_155 = 2;
-
-	private const int CONST_624 = 150;
-
-	private const int CONST_636 = 50;
-
-	private const int CONST_157 = 4;
-
-	private const int CONST_632 = 30;
-
-	private const int OFSUB_VALUE = 0;
-
 	private const int GoldData = 3000001;
+
+	private const int WoodData = 3000002;
+
+	private const int StoneData = 3000003;
+
+	private const int IronData = 3000004;
+
+	// libg 的越界哨兵（0x2fb27e: movw r0, #0x967f）：needed > 1e8 或钱包不在 1..1e8 时返回。
+	private const int CostError = 9999999;
+
+	// globals.csv 行，libg 从 LogicGlobals 读（0x26c/0x270 小额档，0x274/0x278 大额档，
+	// 0x27c 金币乘数，0x268 加速除数）；这里的字面量只是 csv 缺行时的兜底。
+	private static int _buyDiv1 = 2;
+
+	private static int _buyDiv2 = 150;
+
+	private static int _bigBuyDiv1 = 4;
+
+	private static int _bigBuyDiv2 = 30;
+
+	private static int _coinMultiplier = 50;
+
+	private static int _speedUpDivisor = 16;
+
+	private static bool _globalsReady;
 
 	private static int sqrt(int number)
 	{
@@ -32,15 +61,25 @@ internal class GamePlayUtil
 		return (int)Math.Floor(d);
 	}
 
+	// ---------------------------------------------------------------- 加速定价
+
+	// LogicGlobals::getSpeedUpCost(int) — libg 0x2cbe96:
+	//   m = seconds / 60            (smmla 魔数除, 截断)
+	//   s = isqrt(m * 50)
+	//   e = isqrt(s * s * s)        (32 位乘, 溢出回绕 —— 与 ARM 一致)
+	//   return max(1, e / SPEED_UP_COST_DIVISOR)
 	public static int getSpeedUpCost(int a2)
 	{
-		bool flag = false;
 		int num = sqrt(50 * (a2 / 60));
 		int num2 = sqrt(num * num * num);
-		int val = num2 / 16;
-		return Math.Max(1, val);
+		return Math.Max(1, num2 / SpeedUpDivisor());
 	}
 
+	// LogicGamePlayUtil::getSpeedUpCostWithMultiplier(cost_multiplier, max_time, rest_time) — libg 0x2faf0d:
+	//   q  = getSpeedUpCost(max_time) * rest_time / 100
+	//   m  = q * cost_multiplier
+	//   m > 0  -> ceil(m / max_time)
+	//   m <= 0 -> 100 * (q * (cost_multiplier * max_time / 100) / max_time)   (退化路径, 0x2faf52)
 	public static int getSpeedUpCostWithMultiplier(int cost_multiplier, int max_time, int rest_time)
 	{
 		if (cost_multiplier == 0)
@@ -49,9 +88,9 @@ internal class GamePlayUtil
 		}
 		int num = getSpeedUpCost(max_time) * rest_time / 100;
 		int num2 = num * cost_multiplier;
-		if (num * cost_multiplier <= 0)
+		if (num2 <= 0)
 		{
-			return 100 * (cost_multiplier / 100 * num / max_time);
+			return 100 * (num * (cost_multiplier * max_time / 100) / max_time);
 		}
 		int num3 = num2 % max_time;
 		int num4 = num2 / max_time;
@@ -67,77 +106,71 @@ internal class GamePlayUtil
 		return Math.Max(1, getSpeedUpCostWithMultiplier(100, max_time, rest_time));
 	}
 
-	public static int getResourceDiamondCost(int resource_global_id, int a2, int a3, int a4)
+	// ---------------------------------------------------------------- 资源定价
+
+	// LogicGamePlayUtil::getResourceDiamondCost(LogicResourceData*, needed, have) — libg 0x2fb26e。
+	// needed = 要用钻石补足的数量, have = 定价基准数量（买卖流程里是完整造价, 见类头注释）。
+	// 整数运算的顺序和截断都按反汇编来：比例先 /200 量化再乘, 金币乘数在比例之前。
+	public static int getResourceDiamondCost(int resource_global_id, int needed, int have)
 	{
-		int num = a3;
-		int result = 9999999;
-		int num2 = a2;
-		if (a2 <= 100000000 && a3 - 1 <= 99999999)
+		if (needed > 100000000 || have < 1 || have > 100000000)
 		{
-			int num3 = 2;
-			if (num2 < 0)
-			{
-				num2 = 0;
-			}
-			int num4;
-			int num5;
-			if (num < 100001)
-			{
-				num4 = 150;
-				num5 = 1;
-			}
-			else
-			{
-				num3 = 4;
-				num4 = 30;
-				num5 = 35;
-			}
-			int num6 = sqrt(num) / num3;
-			int num7 = num6;
-			int num8 = 0;
-			bool flag = num6 == 1024;
-			bool flag2 = num6 - 1024 < 0;
-			int num9 = num7 * num7;
-			int number = (((((flag2 ? 1 : 0) ^ num8) | (flag ? 1 : 0)) == 0) ? (num9 / num4 * num7) : (num9 * num7 / num4));
-			int num10 = sqrt(number);
-			long num11 = num10 + num5;
-			int num12 = 3000001;
-			if (3000001 == resource_global_id)
-			{
-				long num13 = 68719476750L * num11 >> 32;
-				num11 = (num13 >> 5) + (num13 >> 31);
-			}
-			if (num > 1000000)
-			{
-				num2 /= 200;
-				num /= 200;
-			}
-			long num14 = 274877907000L * num2 / num * num11 >> 32;
-			result = (int)Math.Max(1L, (num14 >> 6) + (num14 >> 31));
+			return CostError;
 		}
-		return result;
+		bool big = have >= 100000;
+		int num3 = big ? _bigBuyDiv1 : _buyDiv1;
+		int num4 = big ? _bigBuyDiv2 : _buyDiv2;
+		int num5 = big ? 35 : 1;
+		if (needed < 0)
+		{
+			needed = 0;
+		}
+		int num6 = sqrt(have) / num3;
+		int number = (num6 > 1024) ? (num6 * num6 / num4 * num6) : (num6 * num6 * num6 / num4);
+		int num10 = sqrt(number);
+		int num11 = num10 + num5;
+		if (resource_global_id == GoldData)
+		{
+			num11 = num11 * CoinMultiplier() / 100;
+		}
+		if (have > 10000000)
+		{
+			needed /= 200;
+			have /= 200;
+		}
+		int ratio = 200 * needed / have;
+		return Math.Max(1, num11 * ratio / 200);
 	}
 
-	public static int getResourceBundlePrice(int gold, int wood, int stone, int iron)
+	// LogicGamePlayUtil::calculateResourceDiamondCost(neededBundle, haveBundle) — libg 0x2fb39c:
+	// 逐资源 getResourceDiamondCost(data_i, neededBundle_i, haveBundle_i) 求和。
+	// LogicBuyResourceBundleCommand::execute 的调用形态是 (missing, 完整造价) ——
+	// missing_i = cost_i - wallet_i 只在 >= 1 时计价（execute 0x2ad1dc 的 r2 >= 1 门）。
+	public static int getResourceBundlePrice(int goldCost, int woodCost, int stoneCost, int ironCost,
+		int goldHave, int woodHave, int stoneHave, int ironHave)
 	{
 		int num = 0;
-		if (gold > 0)
-		{
-			num += getResourceDiamondCost(3000001, gold, gold, 114514);
-		}
-		if (wood > 0)
-		{
-			num += getResourceDiamondCost(3000002, wood, wood, 114514);
-		}
-		if (stone > 0)
-		{
-			num += getResourceDiamondCost(3000003, stone, stone, 114514);
-		}
-		if (iron > 0)
-		{
-			num += getResourceDiamondCost(3000004, iron, iron, 114514);
-		}
+		num += PriceResource(GoldData, goldCost, goldHave);
+		num += PriceResource(WoodData, woodCost, woodHave);
+		num += PriceResource(StoneData, stoneCost, stoneHave);
+		num += PriceResource(IronData, ironCost, ironHave);
 		return num;
+	}
+
+	private static int PriceResource(int globalId, int cost, int have)
+	{
+		int missing = cost - have;
+		if (missing < 1)
+		{
+			return 0;
+		}
+		return getResourceDiamondCost(globalId, missing, cost);
+	}
+
+	// “直接买这么多资源”（钱包为空）的口径, 控制台命令用; 比例恒为 1, 即数量本身的基础价。
+	public static int getResourceBundlePrice(int gold, int wood, int stone, int iron)
+	{
+		return getResourceBundlePrice(gold, wood, stone, iron, 0, 0, 0, 0);
 	}
 
 	public static int getInstantCompletePrice(int sec, int gold, int wood, int stone, int iron)
@@ -253,5 +286,41 @@ internal class GamePlayUtil
 			}
 		}
 		return array;
+	}
+
+	private static int CoinMultiplier()
+	{
+		EnsureGlobals();
+		return _coinMultiplier;
+	}
+
+	private static int SpeedUpDivisor()
+	{
+		EnsureGlobals();
+		return _speedUpDivisor;
+	}
+
+	private static void EnsureGlobals()
+	{
+		if (_globalsReady)
+		{
+			return;
+		}
+		_globalsReady = true;
+		SetGlobal("RESOURCE_BUYING_COST_DIVISOR_1", ref _buyDiv1);
+		SetGlobal("RESOURCE_BUYING_COST_DIVISOR_2", ref _buyDiv2);
+		SetGlobal("BIG_RESOURCE_BUYING_COST_DIVISOR_1", ref _bigBuyDiv1);
+		SetGlobal("BIG_RESOURCE_BUYING_COST_DIVISOR_2", ref _bigBuyDiv2);
+		SetGlobal("RESOURCE_BUYING_COIN_MULTIPLIER", ref _coinMultiplier);
+		SetGlobal("SPEED_UP_COST_DIVISOR", ref _speedUpDivisor);
+	}
+
+	private static void SetGlobal(string name, ref int field)
+	{
+		Globals row = CSVManager.Tables.GetGlobalsWithName(name);
+		if (row != null)
+		{
+			field = row.NumberValue;
+		}
 	}
 }

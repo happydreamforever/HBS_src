@@ -81,13 +81,21 @@ internal class BuyResourceBundleCommand : Command
 		int[] cost = GamePlayUtil.BuildCostToArray(globalId, level);
 		MapCost(cost, out int goldCost, out int woodCost, out int stoneCost, out int ironCost);
 
-		int missingGold = Math.Max(0, goldCost - Device.Player.Avatar.Resource_Resource1);
-		int missingWood = Math.Max(0, woodCost - Device.Player.Avatar.Resource_Resource2);
-		int missingStone = Math.Max(0, stoneCost - Device.Player.Avatar.Resource_Resource3);
-		int missingIron = Math.Max(0, ironCost - Device.Player.Avatar.Resource_Resource4);
-		int diamondCost = GamePlayUtil.getResourceBundlePrice(missingGold, missingWood, missingStone, missingIron);
+		int goldHave = Device.Player.Avatar.Resource_Resource1;
+		int woodHave = Device.Player.Avatar.Resource_Resource2;
+		int stoneHave = Device.Player.Avatar.Resource_Resource3;
+		int ironHave = Device.Player.Avatar.Resource_Resource4;
+		int missingGold = Math.Max(0, goldCost - goldHave);
+		int missingWood = Math.Max(0, woodCost - woodHave);
+		int missingStone = Math.Max(0, stoneCost - stoneHave);
+		int missingIron = Math.Max(0, ironCost - ironHave);
+		// 客户端口径（LogicBuyResourceBundleCommand::execute 0x2ad232）：按完整造价取基准价，
+		// 再乘 缺口/造价 的比例 —— have 参数传 cost，不是 missing。
+		int diamondCost = GamePlayUtil.getResourceBundlePrice(goldCost, woodCost, stoneCost, ironCost,
+			goldHave, woodHave, stoneHave, ironHave);
 
 		Console.WriteLine($"Required -> gold:{goldCost} wood:{woodCost} stone:{stoneCost} iron:{ironCost}");
+		Console.WriteLine($"Wallet   -> gold:{goldHave} wood:{woodHave} stone:{stoneHave} iron:{ironHave}");
 		Console.WriteLine($"Missing  -> gold:{missingGold} wood:{missingWood} stone:{missingStone} iron:{missingIron}");
 		Console.WriteLine($"DiamondCost -> {diamondCost}");
 
