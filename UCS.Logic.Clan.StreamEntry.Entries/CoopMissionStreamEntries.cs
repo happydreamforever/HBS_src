@@ -148,22 +148,23 @@ internal class CoopAttackStreamEntry : AvatarStreamEntry
 			list.AddInt(0);                // +0x08 age
 			list.AddBoolBits(false, false); // +0x0c/+0x0d — 2 bits, one byte
 			// BattleReportStreamEntry::decode (@0x32522e), in wire order:
-			// int -> +0x24 tile (getEventIndexForStreamEntry returns -1 for
-			// type 30, no table lookup), string -> +0x10 battle-log JSON,
+			// int -> +0x24 tile, string(900000) -> +0x10 battle-log JSON,
 			// int -> +0x18 majorVersion, int -> +0x1c build, int -> +0x20
-			// contentVersion, bool replayIdPresent + (when true) int ->
-			// +0x14 attackReplayId. isReplayEnabled (@0x229ea9) needs
-			// +0x14 != 0, +0x18 == 30 and +0x20 == GameMain+0xc8.
+			// contentVersion, LONG -> +0x14 attackReplayId. The long reader
+			// (ByteStream vtable+0x6c, the same slot AttackerAvatarID uses
+			// below) is UNCONDITIONAL: the bool + conditional-int pair this
+			// slot used to send desynced the whole coop tail — garbage
+			// missionId made the sidebar's getTileIndexForStreamEntry
+			// (@0x22e564) force tile -1, and LogicPlayerMap::getNode (-1)
+			// (@0x2f00a0, no bounds check) crashed isAttackable() on garbage:
+			// the deterministic Active-log SIGSEGV. isReplayEnabled
+			// (@0x229ea9) reads +0x14 != 0, +0x18 == 30, +0x20 == GameMain+0xc8.
 			list.AddInt(TileIndex);        // +0x24 tile
 			list.AddString(null);          // +0x10 battle-log JSON — NULL (wire -1) => getBattleLogJSON (@0x3252dd) returns 0, ctor skips the parse branch
 			list.AddInt(MajorVersion);     // +0x18 — 30 = the coop marker isReplayEnabled wants
 			list.AddInt(Build);            // +0x1c
 			list.AddInt(ContentVersion);   // +0x20 — the sender device's login ContentVersion
-			list.AddBool(AttackReplayId > 0);
-			if (AttackReplayId > 0)
-			{
-				list.AddInt(AttackReplayId); // +0x14
-			}
+			list.AddLong(AttackReplayId);  // +0x14 — 8-byte long, always present (low word kept)
 			// CoopAttackStreamEntry::decode (@0x3253ac)
 			list.AddInt(-1);               // +0x28 unread; -1 = the ctor default
 			list.AddInt(MissionId);        // +0x2c
@@ -268,5 +269,31 @@ internal class SabotageStreamEntry : AvatarStreamEntry
 	public SabotageStreamEntry()
 	{
 		StreamEntryType = 9;
+	}
+
+	// Persistence round-trip (Mongo rows are JSON): without this the
+	// 24411-rebuilt entry encodes all zeros — a blank log line.
+	public override JObject SaveToJObject
+	{
+		get
+		{
+			JObject saveToJObject = base.SaveToJObject;
+			saveToJObject["MissionId"] = MissionId;
+			saveToJObject["IntelSpent"] = IntelSpent;
+			saveToJObject["BuildingCount"] = BuildingCount;
+			saveToJObject["SabotagerName"] = SabotagerName ?? "";
+			saveToJObject["SabotagerAvatarID"] = SabotagerAvatarID;
+			return saveToJObject;
+		}
+	}
+
+	public override void LoadFromJObject(JObject jobj)
+	{
+		base.LoadFromJObject(jobj);
+		MissionId = jobj.Value<int>("MissionId");
+		IntelSpent = jobj.Value<int>("IntelSpent");
+		BuildingCount = jobj.Value<int>("BuildingCount");
+		SabotagerName = jobj.Value<string>("SabotagerName") ?? "";
+		SabotagerAvatarID = jobj.Value<long>("SabotagerAvatarID");
 	}
 }

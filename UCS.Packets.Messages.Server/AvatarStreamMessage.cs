@@ -3,6 +3,8 @@ using System.IO;
 using Newtonsoft.Json.Linq;
 using UCS.Database;
 using UCS.Helpers.List;
+using UCS.Logic.Clan;
+using UCS.Logic.Clan.StreamEntry.Entries;
 using UCS.Logic.Manager;
 using UCS.Logic.StreamEntry;
 
@@ -22,6 +24,12 @@ internal class AvatarStreamMessage : Message
 	{
 		long avatarId = Device.Player.Avatar.UserID;
 		List<AuthMongoRepository.ActivityLogEntry> activities = ActivityLogManager.GetRecentActivity(avatarId, 50);
+		// A coop attack line only renders while ITS mission is the client's
+		// current one — getTileIndexForStreamEntry (@0x22e564) forces tile -1
+		// otherwise and LogicPlayerMap::getNode(-1) (@0x2f00a0, no bounds
+		// check) SIGSEGVs. Resolve the live mission once and drop stale rows
+		// below instead of serving a crash.
+		CoopMissionState liveCoopMission = AllianceManager.FindByMember(avatarId)?.CoopMission;
 
 		List<byte> entriesData = new List<byte>();
 		int entryCount = 0;
@@ -41,6 +49,12 @@ internal class AvatarStreamMessage : Message
 				AvatarStreamEntry entry = AvatarStreamEntryFactory.UniversalLoadAndCreate(jobj);
 				entry.EntryID = activity.Id;
 				entry.CreationTimeStamp = TimeManager.getTimeStampByDateTime(activity.Timestamp);
+				if (entry is CoopAttackStreamEntry coopAttack
+					&& (liveCoopMission == null || liveCoopMission.State != 1
+						|| liveCoopMission.MissionId != coopAttack.MissionId))
+				{
+					continue;
+				}
 				entriesData.AddRange(entry.Encode);
 				entryCount++;
 				if (activity.IsImportant)
