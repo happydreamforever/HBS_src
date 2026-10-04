@@ -1,5 +1,8 @@
 {
-  "header": "{\"level_tick\":0,\"match_type\":1}",
+  "fallback_level": "level/generate/harbor_empty.json",
+  "field2": 0,
   "initial_stream_end_subtick": 0,
-  "stream_end_subtick": 0
+  "stream_end_subtick": 0,
+  "initial_commands": [],
+  "data_commands": []
 }
