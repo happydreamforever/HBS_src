@@ -109,6 +109,42 @@ internal class HomeBattleReplayDataMessage : Message
         int stage = player.HammermanStage;
         bool playerWins = HammermanEventManager.ApplyStage(replay, stage);
 
+        // A LIVE defence recorded on an earlier press (HammermanDefenceRecording)
+        // is the real fight for this stage: serve its commands instead of the
+        // synthetic ladder. The recorded 605s know which boats actually landed,
+        // so boats the recording never deploys are re-marked empty ({id 4000000,
+        // cnt 0} — how the captured replay marks its own undeployed boats); a
+        // declared-but-never-landed unit would leave the battle unable to end.
+        // The units array is one slot per boat index in order (ApplyFleet), so
+        // slot i is boat i.
+        if (HammermanDefenceRecording.TryLoad(playerId, stage, out JArray recorded, out int recordedEndTick))
+        {
+            replay["cmd"] = recorded;
+            replay["end_tick"] = recordedEndTick;
+
+            HashSet<int> deployed = new HashSet<int>();
+            foreach (JToken command in recorded)
+            {
+                if (command.Value<int?>("ct") == 605 && command["c"]?["i"] is JToken boat)
+                {
+                    deployed.Add(boat.Value<int>());
+                }
+            }
+            if (replay["attacker"]?["units"] is JArray units)
+            {
+                for (int i = 0; i < units.Count; i++)
+                {
+                    if (!deployed.Contains(i) && units[i] is JObject slot)
+                    {
+                        slot["id"] = 4000000;
+                        slot["cnt"] = 0;
+                    }
+                }
+            }
+            Logger.Write($"[Hammerman] serving RECORDED live defence for player {playerId} stage {stage}: " +
+                $"{recorded.Count} command(s), end_tick {recordedEndTick} replaces the ladder.");
+        }
+
         replay["base_level"] = string.IsNullOrEmpty(player.Layout)
             ? "layout/playerbase.level"
             : player.Layout;

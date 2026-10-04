@@ -29,8 +29,10 @@ internal class GoHomeMessage : Message
 	{
 		Logger.WriteDebug($"GoHomeMessage.UnknownBool -> {UnknownBool}");
 		// Coming home is the live Hammerman defence's battle exit (30.125
-		// reports no result message) — settle BEFORE the OwnHomeData reply so
-		// the advanced stage rides the same 24101.
+		// reports no result message). Freeze the live recording first — it is
+		// keyed to the stage still armed on the device — then settle, so the
+		// advanced stage rides the same 24101 below.
+		HammermanDefenceRecording.Finish(Device);
 		HammermanDefence.SettleIfArmed(Device.Player.Avatar);
 		// It is also the coop raid's battle exit (same missing 14116): apply the
 		// raid to the base and push the fresh 24165 to the whole task force, so

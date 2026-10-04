@@ -25,41 +25,65 @@ internal class StartHammerManAttackMessage : Message
     internal override void Process()
     {
         ClientAvatar avatar = Device.Player.Avatar;
+        // A partial LIVE recording can be pending if the previous defence never
+        // came home (client died mid-battle): flush it first. Finish is keyed
+        // to the stage the recording was armed for, so it must run before
+        // SettleIfArmed advances that stage. After a completed battle this is
+        // a no-op (GoHome already finished the recording).
+        HammermanDefenceRecording.Finish(Device);
         // A defence can still be armed if the previous battle never came home
         // (client died mid-battle): settle it before arming the next one.
         HammermanDefence.SettleIfArmed(avatar);
 
-        // The live defence (the client fighting the wave itself via
-        // LogicGameMode::startHammermanAttack) aborts on the device — GLThread
-        // SIGSEGV/SIGABRT during the battle load, first on-device test
-        // 2026-10-04. The replay defence below is the device-proven flow
-        // (2026-09-17): answer the press with 24114 and the client plays Lt.
-        // Hammerman's attack as a real-time replay against the player's own
-        // base, ending in the battle result screen. The replay answer also
-        // preempts the client's own startHammermanAttack before it can crash.
-        if (!HammermanEventManager.ReplayConfigExists())
+        long playerId = avatar.UserID;
+        Logger.Write($"StartHammerManAttack: player {playerId}, stage {avatar.HammermanStage}");
+
+        // What the client's own Defend panel will show for this wave. It is built
+        // client-side from csv/events.csv + csv/characters.csv and is not the
+        // battle that follows, so logging it is the only way to compare the two.
+        HammermanArmyPredictor.LogFleet(avatar.HammermanStage, playerId);
+
+        // Arm BEFORE anything the client could battle against, so the wave the
+        // settle consumes is exactly the wave armed here (stage is untouched
+        // by Arm; SettleIfArmed above already handled the previous one).
+        HammermanDefence.Arm(avatar);
+
+        if (HammermanDefenceRecording.LegacyModeEnabled())
         {
-            Logger.WriteDebug($"StartHammerManAttack: missing {HammermanEventManager.ReplayConfigPath}");
-            new HomeBattleReplayFailedMessage(Device) { Reason = 0 }.Send();
+            // Rollback path (Config/hammerman_replay_only.flag): the round-4
+            // behaviour — answer the press with the canned 24114 replay,
+            // preempting the client's native defence before it can run.
+            if (!HammermanEventManager.ReplayConfigExists())
+            {
+                Logger.WriteDebug($"StartHammerManAttack: missing {HammermanEventManager.ReplayConfigPath}");
+                new HomeBattleReplayFailedMessage(Device) { Reason = 0 }.Send();
+                return;
+            }
+            Logger.Write($"StartHammerManAttack: legacy replay defence for player {playerId} (flag set)");
+            new HomeBattleReplayDataMessage(Device)
+            {
+                TargetPlayerId = playerId,
+                IsHammermanDefence = true
+            }.Send();
             return;
         }
 
-        long playerId = avatar.UserID;
-        Logger.Write($"StartHammerManAttack: replay defence for player {playerId}, stage {avatar.HammermanStage}");
-
-        // What the client's own Defend panel will show for this wave. It is built
-        // client-side from csv/events.csv + csv/characters.csv and is not the replay
-        // below, so logging it is the only way to compare the two.
-        HammermanArmyPredictor.LogFleet(avatar.HammermanStage, playerId);
-
-        // Arm BEFORE the reply is encoded, so the wave the replay serves is
-        // exactly the wave armed for the GoHome settle (stage is untouched by
-        // Arm; SettleIfArmed above already handled the previous one).
-        HammermanDefence.Arm(avatar);
-        new HomeBattleReplayDataMessage(Device)
-        {
-            TargetPlayerId = playerId,
-            IsHammermanDefence = true
-        }.Send();
+        // LIVE capture (default): send nothing. The client fights the native
+        // defence itself (game-mode state 2) and streams every AI command back
+        // in 14102 turn batches — ExecuteCommandsMessage records them and
+        // GoHomeMessage finishes the recording, which the NEXT 24114 for this
+        // stage serves as the replay. Round-3b warning: this native path
+        // crashed on the device once (GLThread during the battle load); if it
+        // reproduces, create Config/hammerman_replay_only.flag for the
+        // zero-rebuild rollback to the replay answer above.
+        Device.PendingBattleIsNpc = false;
+        Device.PendingBattleIsCoop = false;
+        Device.PendingCoopBaseId = 0;
+        Device.PendingNpcBuildingCount = 0;
+        Device.PendingCoopReplayId = 0;
+        Device.PendingReplayCommands = null;
+        HammermanDefenceRecording.Begin(Device, avatar.HammermanStage);
+        Logger.Write($"StartHammerManAttack: LIVE defence for player {playerId}, stage {avatar.HammermanStage} — " +
+            "no 24114; the native defend's commands are recorded and become this stage's replay");
     }
 }

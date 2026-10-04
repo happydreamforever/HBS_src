@@ -95,6 +95,15 @@ internal class Device
 	internal List<byte[]> PendingReplayCommands;
 	internal int    PendingReplayEndSubtick  = 0;
 
+	// Hammerman Strikes Back LIVE defence recording: StartHammerManAttackMessage
+	// arms PendingHammermanCmds (live mode), ExecuteCommandsMessage turns each
+	// executed battle command into its replay-JSON form ({ct, c:{base:{t},..}}),
+	// and GoHomeMessage's Finish writes the recording so the next 24114 for this
+	// stage replays the real fight instead of the synthetic ladder.
+	internal int    PendingHammermanStage    = 0;
+	internal List<Newtonsoft.Json.Linq.JObject> PendingHammermanCmds;
+	internal int    PendingHammermanEndTick  = 0;
+
 	// The ContentVersion the client sent at login (Authentication 10101); the
 	// server echoes it back on 20104, and the client holds it at GameMain+0xc8.
 	// BattleLogPopover::isReplayEnabled (@0x229ea9) only shows the Watch Replay

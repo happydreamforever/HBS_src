@@ -6,6 +6,7 @@ using UCS.Core.Network;
 using UCS.Helpers.Binary;
 using UCS.Logic.Clan;
 using UCS.Logic.Enums;
+using UCS.Logic.Manager;
 using UCS.Packets.Messages.Server;
 
 namespace UCS.Packets.Messages.Client;
@@ -55,12 +56,15 @@ internal class ExecuteCommandsMessage : Message
 			using Reader reader = new Reader(Commands);
 			for (int i = 0; i < Count; i++)
 			{
-				// Coop raid recording (PendingReplayCommands is armed only by
-				// AttackCoopBaseMessage): slice out each command's raw wire bytes —
-				// the id int plus its payload, exactly as the client wrote them.
-				// LogicCommandManager::decodeCommand reads the same format back
-				// during replay, so the slices replay byte-for-byte.
-				long commandStart = Device.PendingReplayCommands != null ? reader.BaseStream.Position : 0;
+				// Battle recording (PendingReplayCommands armed by AttackCoopBaseMessage,
+				// PendingHammermanCmds by StartHammerManAttackMessage live mode): slice
+				// out each command's raw wire bytes — the id int plus its payload,
+				// exactly as the client wrote them. LogicCommandManager::decodeCommand
+				// reads the same format back during replay, so the slices replay
+				// byte-for-byte.
+				long commandStart = Device.PendingReplayCommands != null || Device.PendingHammermanCmds != null
+					? reader.BaseStream.Position
+					: 0;
 				int num = reader.ReadInt32();
 				if (CommandFactory.Commands.ContainsKey(num))
 				{
@@ -70,6 +74,13 @@ internal class ExecuteCommandsMessage : Message
 						command.Decode();
 						command.Process();
 						LCommands.Add(command);
+						// The native Hammerman defence (game-mode state 2) streams the
+						// AI's deploy/cast commands through the same turn batches —
+						// record them in replay-JSON form so the fight can be replayed.
+						if (Device.PendingHammermanCmds != null)
+						{
+							HammermanDefenceRecording.Capture(Device, command);
+						}
 					}
 					if (Device.PendingReplayCommands != null)
 					{
