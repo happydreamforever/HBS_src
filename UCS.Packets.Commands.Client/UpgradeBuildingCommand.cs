@@ -50,11 +50,32 @@ internal class UpgradeBuildingCommand : Command
 		// The lvl bump happens immediately and no const_t is written.
 		if (IsInstant)
 		{
+			// 客户端 LogicUpgradeBuildingCommand::execute (libg 0x2b6ffa) 的秒升收费：
+			//   resD  = calculateResourceDiamondCost(cost, cost)   0x2b7066 —— 按下一级
+			//           完整造价买断(needed=have=cost, 比例恒为 1, 与钱包无关)
+			//   spdD  = getSpeedUpCostUpgradeBuildings(T, T)       0x2b708a —— 全程加速费
+			//   total = resD + spdD;  useDiamonds(total)           0x2b7090/0x2b70aa
+			// 旧代码这里一分钱钻石都不收 —— 客户端弹窗有价、服务器免费, 就是两边对不上的原因。
+			int[] cost = GamePlayUtil.BuildCostToArray(globalID, currentLevel);
+			MapCost(cost, out int goldCost, out int woodCost, out int stoneCost, out int ironCost);
+			int resourcePart = GamePlayUtil.getResourceBundlePrice(goldCost, woodCost, stoneCost, ironCost);
+			int speedUpPart = GamePlayUtil.getSpeedUpCostUpgradeBuildings(totalTime, totalTime);
+			int diamondCost = resourcePart + speedUpPart;
+			Console.WriteLine($"BuildCost -> gold:{goldCost} wood:{woodCost} stone:{stoneCost} iron:{ironCost} time:{totalTime}s");
+			Console.WriteLine($"DiamondCost -> {diamondCost} (resources {resourcePart} + speedup {speedUpPart})");
+			if (Device.Player.Avatar.Resource_Diamonds < diamondCost)
+			{
+				Console.WriteLine("UpgradeBuildingCommand: not enough diamonds");
+				return;
+			}
+			Device.Player.Avatar.Resource_Diamonds -= diamondCost;
+
 			buildingObj["lvl"] = targetLevel;
 			if (buildingObj["const_t"] != null) buildingObj.Remove("const_t");
 			var buildingData = (Buildings)CSVManager.Tables.GetWithGlobalID(globalID);
 			if (buildingData.XpGain != null && targetLevel < buildingData.XpGain.Length)
 				Device.Player.Avatar.AvatarExp += buildingData.XpGain[targetLevel];
+			PlayerSaveMysqlMirror.Save(Device.Player);
 		}
 		else
 		{
@@ -69,5 +90,43 @@ internal class UpgradeBuildingCommand : Command
 		}
 
 		Device.Player.homeBaseManager.ProcessAndSave();
+	}
+
+	private static void MapCost(int[] cost, out int gold, out int wood, out int stone, out int iron)
+	{
+		gold = 0;
+		wood = 0;
+		stone = 0;
+		iron = 0;
+		if (cost == null || cost.Length == 0)
+		{
+			return;
+		}
+
+		if (cost.Length >= 4)
+		{
+			gold = cost[0];
+			wood = cost[1];
+			stone = cost[2];
+			iron = cost[3];
+			return;
+		}
+
+		if (cost.Length == 3)
+		{
+			wood = cost[0];
+			stone = cost[1];
+			iron = cost[2];
+			return;
+		}
+
+		if (cost.Length == 2)
+		{
+			wood = cost[0];
+			stone = cost[1];
+			return;
+		}
+
+		wood = cost[0];
 	}
 }

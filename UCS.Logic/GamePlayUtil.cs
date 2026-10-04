@@ -49,6 +49,8 @@ internal class GamePlayUtil
 
 	private static int _speedUpDivisor = 16;
 
+	private static int _upgradeBuildingsMultiplier = 100;
+
 	private static bool _globalsReady;
 
 	private static int sqrt(int number)
@@ -104,6 +106,15 @@ internal class GamePlayUtil
 	public static int getSpeedUpCostWithMultiplierOptimized(int max_time, int rest_time)
 	{
 		return Math.Max(1, getSpeedUpCostWithMultiplier(100, max_time, rest_time));
+	}
+
+	// LogicGamePlayUtil::getSpeedUpCostUpgradeBuildings(max, rest) — libg 0x2fb1dd:
+	// WithMultiplier(G[DIAMOND_COST_MULTIPLIER_UPGRADE_BUILDINGS]=100, max, rest)。
+	// LogicUpgradeBuildingCommand::execute 0x2b708a 用它给“钻石秒升”收全程加速费。
+	public static int getSpeedUpCostUpgradeBuildings(int max_time, int rest_time)
+	{
+		EnsureGlobals();
+		return getSpeedUpCostWithMultiplier(_upgradeBuildingsMultiplier, max_time, rest_time);
 	}
 
 	// ---------------------------------------------------------------- 资源定价
@@ -313,6 +324,7 @@ internal class GamePlayUtil
 		SetGlobal("BIG_RESOURCE_BUYING_COST_DIVISOR_2", ref _bigBuyDiv2);
 		SetGlobal("RESOURCE_BUYING_COIN_MULTIPLIER", ref _coinMultiplier);
 		SetGlobal("SPEED_UP_COST_DIVISOR", ref _speedUpDivisor);
+		SetGlobal("DIAMOND_COST_MULTIPLIER_UPGRADE_BUILDINGS", ref _upgradeBuildingsMultiplier);
 	}
 
 	private static void SetGlobal(string name, ref int field)
