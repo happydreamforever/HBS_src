@@ -24,24 +24,37 @@ namespace UCS.Packets.Commands.Client;
 // bonus while this server rolled another — device showed "Gold Production 13%" while the
 // save said a=0 b=6. The roll below is an exact mirror of the client's
 // LogicArtifactProductionComponent::createRandomAttribute (libg 30.125 @0x30173c):
-//   1. rng = the artifact type's own LogicRandom (slot = artifacts.csv named-row ordinal,
-//      seeds persisted as artifact_prod r0-r11; missing seeds = serverSeconds + 8*i)
+//   1. rng = the artifact type's own LogicRandom. The slot is LogicData::getInstanceID()
+//      of the matched artifacts.csv row = its PHYSICAL data-row index (continuation rows
+//      count): Common=0, Rare=3, Epic=8, Epic Dark=62 in the stock csv — NOT the
+//      named-group ordinal. createRandomAttribute indexes randoms[getInstanceID]
+//      (@0x301796) and the array is sized to the whole table (72 rows) by
+//      initializeRandomIfNeeded, which appends missing entries seeded
+//      serverSeconds + 8*(append ordinal). Seeds persist as artifact_prod r0-r71;
+//      the client's load() reads r0, r1, ... until the first missing key (@0x301f69),
+//      so ALL 72 keys must exist or the client falls back to its own clock.
 //   2. three warm-up rand(100) (discarded)
 //   3. slot roll: total = Σ BoostProbability, roll1 = rand(total), scan i = count-1..0
 //      acc += prob[i]; first i with roll1 < acc wins (descending = rarest checked first)
 //   4. bonus roll: candidates = artifact_bonuses rows whose ArtifactType == the artifact's
 //      (BoostStone excluded when the player holds 0 stone, BoostMetal with 0 iron —
-//      LogicAvatar::getResourceCount gate @0x3018be), weight w = max(1, maxC+1-c[12*tier+j])
-//      where c0-c35 are the anti-duplicate counters removed statues increment; descending
-//      weighted scan picks a = bonus row ordinal
+//      LogicAvatar::getResourceCount gate @0x3018be), weight w = max(1, maxC+1-c[idx])
+//      with idx = bonusTablePhysicalRows * tier + bonusRow.getInstanceID() (@0x3019ae);
+//      c0-c35 are the anti-duplicate counters removed statues increment; descending
+//      weighted scan picks a = bonus row
 //   5. value roll: percentages around the slot (sb=0 → P[0]..P[1]; last → P[sb-1]..P[sb];
 //      middle → P[sb-1]..P[sb+1], skipping P[sb]) scaled by the bonus's BoostMultiplier/100,
 //      b = max(1, loScaled + rand(max(1, hiScaled-loScaled+1)))
-//   6. the rng state is restored after the roll — r0-r11 stay untouched
+//   6. the rng state is restored after the roll — the seeds stay untouched
 // Validated against device rolls: Rare gold 13% and Epic stone 38% / iron 33% are all
 // slot-1 draws of this exact sequence ([12,16] and [30,40] scaled intervals).
 internal class CreateArtifactCommand : Command
 {
+    // The client's per-sculptor LogicRandom array spans the whole artifacts.csv table
+    // (initializeRandomIfNeeded sizes it to LogicDataTable::getItemCount()), so the save
+    // carries one seed per PHYSICAL csv row — 72 in the stock file (74 lines − 2 headers).
+    private const int SeedCount = 72;
+
     internal int CommandEndValue;
     internal int BuildingID;
     internal int SculptorIndex;
@@ -114,8 +127,9 @@ internal class CreateArtifactCommand : Command
         }
 
         // Resolve the roll inputs from the csv tables exactly like the client's
-        // getArtifactData does: the artifacts.csv group whose NAME equals the buildings.csv
-        // row name; its row ordinal is the LogicRandom slot (and the r{i} key index).
+        // getArtifactData does: the artifacts.csv row whose NAME equals the buildings.csv
+        // row name. Its PHYSICAL row index (Row._start) is LogicData::getInstanceID —
+        // the LogicRandom slot and the r{i} key index (Common=0, Rare=3, Epic=8).
         ArtifactRollInput input = ResolveRollInput(def);
         if (input == null)
         {
@@ -123,13 +137,14 @@ internal class CreateArtifactCommand : Command
             return;
         }
 
-        // Read the persisted per-sculptor state BEFORE rewriting it. r0-r11 = the 12
-        // LogicRandom seeds; c0-c35 = the anti-duplicate counters the client bumps in
-        // iterateRandoms when a statue is removed. Both pass through unchanged.
+        // Read the persisted per-sculptor state BEFORE rewriting it. r0-r71 = the LogicRandom
+        // seeds (one per artifacts.csv physical row — the client's array spans the whole
+        // table); c0-c35 = the anti-duplicate counters the client bumps in iterateRandoms
+        // when a statue is removed. Both pass through unchanged.
         long nowTs = TimeManager.getLocalTimeStamp();
-        var r = new int[12];
+        var r = new int[SeedCount];
         int savedSeeds = 0;
-        for (int i = 0; i < 12; i++)
+        for (int i = 0; i < SeedCount; i++)
         {
             string key = $"r{i}";
             if (artProd[key] == null)
@@ -142,13 +157,19 @@ internal class CreateArtifactCommand : Command
         // initializeRandomIfNeeded (@0x3016ac) appends missing LogicRandoms one at a time,
         // seeding each with serverSeconds + 8*(appended ordinal). For a fresh sculptor that
         // is serverSeconds + 8*i; for a partially-saved array the base shifts by savedSeeds.
-        for (int i = savedSeeds; i < 12; i++)
+        // The fill must cover ALL 72 slots: the client's load() stops at the first missing
+        // r-key, and a row ≥ savedSeeds would otherwise read a client-clock seed (rows
+        // 12+ are the Ice/Fire/Dark artifacts) or index past its loaded array.
+        for (int i = savedSeeds; i < SeedCount; i++)
         {
             r[i] = (int)nowTs + 8 * (i - savedSeeds);
         }
 
-        var c = new int[36];
-        for (int i = 0; i < 36; i++)
+        // 3 tiers × physical bonus rows (36 with the stock 12-row artifact_bonuses.csv).
+        // Touch BonusRows first: the getter fills _bonusPhysicalRows from the table.
+        _ = BonusRows;
+        var c = new int[_bonusPhysicalRows * 3];
+        for (int i = 0; i < c.Length; i++)
         {
             string key = $"c{i}";
             if (artProd[key] != null)
@@ -173,16 +194,18 @@ internal class CreateArtifactCommand : Command
         // Save avatar profile (piece counts live there, not in homebase JSON)
         File.WriteAllText($"Saves/pp/{avatar.UserID}.json", avatar.SaveTOJSONHBVer);
 
-        // Rewrite artifact_prod in-place, preserving object reference. r0-r11 and c0-c35 go
-        // back untouched (createRandomAttribute restores the rng state when it finishes).
+        // Rewrite artifact_prod in-place, preserving object reference. The seeds and the
+        // c counters go back untouched (createRandomAttribute restores the rng state when
+        // it finishes) — and ALL 72 r-keys are written so the client's leading-consecutive
+        // load never falls back to its own clock.
         var prod = (JObject)artProd;
         prod.RemoveAll();
         prod["t"] = def.BuildTimeS;
         prod["id"] = BuildingID;
         prod["b"] = bonusValue;
         prod["a"] = bonusType;
-        for (int i = 0; i < 12; i++) prod[$"r{i}"] = r[i];
-        for (int i = 0; i < 36; i++) prod[$"c{i}"] = c[i];
+        for (int i = 0; i < SeedCount; i++) prod[$"r{i}"] = r[i];
+        for (int i = 0; i < c.Length; i++) prod[$"c{i}"] = c[i];
 
         Logger.Write($"[Sculptor] player {avatar.UserID} created {def.Name}: bonus {BonusName(bonusType)} " +
             $"(a={bonusType}) {bonusValue}% (b={bonusValue}) from slot {slot} " +
@@ -195,7 +218,8 @@ internal class CreateArtifactCommand : Command
     private sealed class ArtifactRollInput
     {
         public string Name;
-        public int Ordinal;           // named-row index in artifacts.csv = randoms slot / r-key
+        public int Ordinal;           // PHYSICAL artifacts.csv row (Row._start) = the client's
+                                      // LogicData::getInstanceID = randoms slot / r-key index
         public int[] BoostPercentage;    // one value per csv continuation row
         public int[] BoostProbability;   // same length
         public int Tier;              // 0=Common 1=Rare 2=Epic
@@ -207,11 +231,13 @@ internal class CreateArtifactCommand : Command
         public string Name;
         public int Multiplier;        // BoostMultiplier
         public int ArtifactType;
+        public int PhysicalRow;       // artifact_bonuses.csv physical row = getInstanceID
     }
 
     private static Table _artifactsTable;
     private static Table _bonusesTable;
     private static BonusRow[] _bonusRows;
+    private static int _bonusPhysicalRows;
 
     private static Table ArtifactsTable =>
         _artifactsTable ?? (_artifactsTable = new Table("Gamefiles/csv/artifacts.csv"));
@@ -234,9 +260,13 @@ internal class CreateArtifactCommand : Command
                     Name = row.Name,
                     Multiplier = ParseInt(_bonusesTable.Columns["BoostMultiplier"]._data[row._start]),
                     ArtifactType = ParseInt(_bonusesTable.Columns["ArtifactType"]._data[row._start]),
+                    PhysicalRow = row._start,
                 };
                 rows.Add(bonus);
             }
+            // The client's mla multiplier is LogicDataTable::getItemCount() of the BONUSES
+            // table = its physical row count (the loader records it as the last row's _end).
+            _bonusPhysicalRows = _bonusesTable.GetRowAt(_bonusesTable.GetRowCount() - 1)._end;
             _bonusRows = rows.ToArray();
             return _bonusRows;
         }
@@ -280,17 +310,18 @@ internal class CreateArtifactCommand : Command
                 pct.Add(lastPct);
                 prob.Add(lastProb);
             }
-            if (i > 11)
+            if (row._start >= SeedCount)
             {
-                // The per-sculptor seed array holds 12 LogicRandoms (r0-r11); the stock
-                // artifacts.csv has exactly 12 named groups.
-                Logger.WriteDebug($"CreateArtifactCommand: artifacts.csv row ordinal {i} out of seed range");
+                // The seed array holds one LogicRandom per physical csv row; a csv bigger
+                // than SeedCount would index past it.
+                Logger.WriteDebug($"CreateArtifactCommand: artifacts.csv physical row {row._start} out of seed range");
                 return null;
             }
+            Logger.WriteDebug($"CreateArtifactCommand: '{def.Name}' -> physical row {row._start} (randoms slot / r-key)");
             return new ArtifactRollInput
             {
                 Name = row.Name,
-                Ordinal = i,
+                Ordinal = row._start,
                 BoostPercentage = pct.ToArray(),
                 BoostProbability = prob.ToArray(),
                 Tier = def.Tier,
@@ -369,13 +400,13 @@ internal class CreateArtifactCommand : Command
         {
             return -1;
         }
-        // c layout = bonusCount * tier + bonusOrdinal, bonusCount taken live from the
-        // bonuses table exactly like the client's mla (itemCount * tier + instanceID).
-        int tierBase = bonuses.Length * input.Tier;
+        // c layout = bonusTablePhysicalRows * tier + bonusRow.getInstanceID() — the client's
+        // mla @0x3019ae (itemCount × tier + instanceID); getInstanceID = the physical row.
+        int tierBase = _bonusPhysicalRows * input.Tier;
         int maxC = 0;
         for (int k = 0; k < candidates.Count; k++)
         {
-            int v = c[tierBase + candidates[k]];
+            int v = c[tierBase + bonuses[candidates[k]].PhysicalRow];
             if (v > maxC)
             {
                 maxC = v;
@@ -385,7 +416,7 @@ internal class CreateArtifactCommand : Command
         int total2 = 0;
         for (int k = 0; k < candidates.Count; k++)
         {
-            weights[k] = Math.Max(1, maxC + 1 - c[tierBase + candidates[k]]);
+            weights[k] = Math.Max(1, maxC + 1 - c[tierBase + bonuses[candidates[k]].PhysicalRow]);
             total2 += weights[k];
         }
         roll2 = rng.Rand(total2);
