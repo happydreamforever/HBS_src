@@ -159,7 +159,7 @@ internal class CreateArtifactCommand : Command
 
         // Roll exactly what the device will roll.
         int bonusType = RollArtifact(input, r[input.Ordinal], c, avatar.Resource_Resource3, avatar.Resource_Resource4,
-            out int slot, out int roll1, out int roll2);
+            out int slot, out int roll1, out int roll2, out int bonusValue);
 
         if (bonusType < 0)
         {
@@ -301,13 +301,15 @@ internal class CreateArtifactCommand : Command
     }
 
     // Exact mirror of createRandomAttribute (@0x30173c). Returns the bonus ordinal
-    // (artifact_bonuses.csv row) or -1 when the probability table is degenerate.
+    // (artifact_bonuses.csv row) or -1 when the probability table is degenerate; the
+    // rolled percentage comes back in bonusValue.
     private static int RollArtifact(ArtifactRollInput input, int seed, int[] c, int stoneCount, int ironCount,
-        out int slot, out int roll1, out int roll2)
+        out int slot, out int roll1, out int roll2, out int bonusValue)
     {
         slot = -1;
         roll1 = -1;
         roll2 = -1;
+        bonusValue = 0;
         var rng = new LogicRandom(seed);
 
         // Three warm-up draws, results discarded (@0x3017a4).
@@ -428,7 +430,7 @@ internal class CreateArtifactCommand : Command
         int loScaled = lo * multiplier / 100;
         int hiScaled = hi * multiplier / 100;
         int bound = Math.Max(1, hiScaled - loScaled + 1);
-        int value = Math.Max(1, loScaled + rng.Rand(bound));
+        bonusValue = Math.Max(1, loScaled + rng.Rand(bound));
 
         // The client restores the rng state here (setState(entrySeed) @0x301cb6) — the roll
         // is state-transparent, so r{input.Ordinal} goes back to the save untouched.
