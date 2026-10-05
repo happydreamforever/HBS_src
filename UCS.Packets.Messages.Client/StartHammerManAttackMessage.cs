@@ -1,3 +1,5 @@
+using System;
+using System.IO;
 using UCS.Core;
 using UCS.Core.Network;
 using UCS.Helpers.Binary;
@@ -93,10 +95,42 @@ internal class StartHammerManAttackMessage : Message
         Device.PendingOutpostProduction = 0;
 
         HammermanDefenceRecording.Begin(Device, stage);
-        new HammermanDefendHomeDataMessage(Device) { Fleet = fleet }.Send();
+        ReadLiveMode(out int mode, out int tile);
+        new HammermanDefendHomeDataMessage(Device) { Fleet = fleet, Mode = mode, TileIndex = tile }.Send();
         Logger.Write($"StartHammerManAttack: LIVE defence for player {playerId}, stage {stage} — 24107 sent, " +
-            $"{fleet.BoatCount} boats; the device runs Hammerman's AI and streams its commands");
+            $"{fleet.BoatCount} boats, client mode {mode} (bit0 fleet data, bit1 AI), tile {tile}; " +
+            "device steps log to logcat tag HBSLIVE");
     }
+
+    // Config/hammerman_live_mode.txt: "<mode> [tile]", read on every press so a crash
+    // can be bisected without restarting anything. Default "3 -1" = the live defence.
+    private static void ReadLiveMode(out int mode, out int tile)
+    {
+        mode = 3;
+        tile = -1;
+        try
+        {
+            if (!File.Exists(LiveModePath))
+            {
+                return;
+            }
+            string[] parts = File.ReadAllText(LiveModePath).Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length > 0 && int.TryParse(parts[0], out int m))
+            {
+                mode = m & 3;
+            }
+            if (parts.Length > 1 && int.TryParse(parts[1], out int t))
+            {
+                tile = t;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Write($"StartHammerManAttack: {LiveModePath} unreadable ({ex.Message}); using mode 3 tile -1");
+        }
+    }
+
+    private const string LiveModePath = "Config/hammerman_live_mode.txt";
 
     // Round-4 rollback: the canned 24114 replay of the wave.
     private void AnswerWithReplay(ClientAvatar avatar, long playerId)

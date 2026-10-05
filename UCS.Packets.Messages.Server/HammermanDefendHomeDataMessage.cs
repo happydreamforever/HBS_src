@@ -16,7 +16,7 @@ namespace UCS.Packets.Messages.Server;
 // (MessageManager::receiveMessage, attackSource 1 -> ModeManager::setGameMode ->
 // GameMode::setStateToLoad(state 2) -> LogicGameMode::loadDirectAttackState), and
 // the patched epilogue of loadDirectAttackState sees the magic attacker id
-// (ClientAvatar.HammermanAttackerId), applies setHammermanAttackDataToAvatar and
+// (ClientAvatar.HammermanAttackerIdFor, mode 3), applies setHammermanAttackDataToAvatar and
 // calls startHammermanAttack. From there the native LogicNpcAttack lands the boats
 // (605) and fires artillery (604) through the command manager, and the battle
 // streams them in 14102 like any live attack.
@@ -28,7 +28,7 @@ namespace UCS.Packets.Messages.Server;
 //   LogicClientAvatar attacker Hammerman (ClientAvatar.EncodeHammermanAttacker)
 //   int attackSource      +0x40  1 = direct attack (loadDirectAttackState)
 //   int streamEntryId     +0x44  unused by attackSource 1
-//   int tileIndex         +0x48  -> LogicLevel::setCurrentTileIndex: the home tile
+//   int tileIndex         +0x48  -> LogicLevel::setCurrentTileIndex (-1 = none)
 //   int                   +0x4c
 //   int                   +0x50  -> LogicLevel+0x110
 //   int startTime         +0x54  -> LogicGameMode+0x28, the level's clock base
@@ -38,13 +38,19 @@ namespace UCS.Packets.Messages.Server;
 // ModeManager::setModeInternal @0x28dad8 and GameMode::updateLoading @0x288e14.)
 internal class HammermanDefendHomeDataMessage : Message
 {
-	// The player's home node: region 0 node 0 ("home" in regions.csv), the tile
-	// LogicPlayerMap::addHomeRegionItems (@0x2ef6c8) records as getHomeTileIndex.
-	private const int HomeTileIndex = 0;
-
 	private const int AttackSourceDirect = 1;
 
 	internal HammermanArmyPredictor.Fleet Fleet;
+
+	// Client cave mode (ClientAvatar.HammermanAttackerIdFor): bit 0 = apply the
+	// client's Hammerman fleet data, bit 1 = start the AI. 3 = the live defence.
+	internal int Mode = 3;
+
+	// -> LogicLevel::setCurrentTileIndex. -1 = no map tile, as for every direct
+	// attack: ModeManager::setGameMode (@0x28defc) then leaves GameMain's
+	// "attacked map tile" marker (+0x16c/+0x178) alone, and setBattleOver guards
+	// every getNode with tile >= 0. (0 = the home node, region 0 node 0.)
+	internal int TileIndex = -1;
 
 	public HammermanDefendHomeDataMessage(Device client)
 		: base(client)
@@ -65,11 +71,11 @@ internal class HammermanDefendHomeDataMessage : Message
 		Data.AddString(avatar.Layout);
 		Data.AddCompressed(home);
 		Data.AddRange(avatar.Encode);
-		Data.AddRange(avatar.EncodeHammermanAttacker(Fleet));
+		Data.AddRange(avatar.EncodeHammermanAttacker(Fleet, Mode));
 
 		Data.AddInt(AttackSourceDirect);
 		Data.AddInt(0);
-		Data.AddInt(HomeTileIndex);
+		Data.AddInt(TileIndex);
 		Data.AddInt(0);
 		Data.AddInt(0);
 		Data.AddInt(OwnHomeDataMessage.ClientUnixTimeFor(avatar.UserID));

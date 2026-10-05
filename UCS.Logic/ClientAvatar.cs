@@ -380,12 +380,18 @@ internal class ClientAvatar : Avatar
 
 	// The attacker of the LIVE Hammerman defence (24107, HammermanDefendHomeDataMessage).
 	// The client patch patchLibgHammermanLiveBattle keys on this id: when
-	// loadDirectAttackState loads an attacker whose LogicLong id is
-	// 0x48414D52_48414D52 ("HAMR" in both halves, so the check is order-free) it
-	// runs LogicHammermanAttackHelper::setHammermanAttackDataToAvatar on it and
-	// starts the event AI (LogicGameMode::startHammermanAttack). A real player
-	// is never attacked by an avatar with this id.
-	internal const long HammermanAttackerId = 0x48414D5248414D52L;
+	// loadDirectAttackState loads an attacker whose LogicLong id has BOTH halves
+	// 0x48414Dxx (equal halves, so the check is word-order-free), the byte xx is a
+	// MODE: bit 0 runs
+	// LogicHammermanAttackHelper::setHammermanAttackDataToAvatar on the attacker,
+	// bit 1 starts the event AI (LogicGameMode::startHammermanAttack); every step
+	// is logged to logcat (tag HBSLIVE). A real player is never attacked by an
+	// avatar with this id.
+	internal static long HammermanAttackerIdFor(int mode)
+	{
+		uint half = (uint)(0x48414D00 | (mode & 0xFF));
+		return ((long)half << 32) | half;
+	}
 
 	private const int HammermanLandingShipDataId = 28000000;
 
@@ -400,7 +406,7 @@ internal class ClientAvatar : Avatar
 	// setCommodityBoatLevelHelper(i, 19)) and must find every slot it writes;
 	// pre-filling them with the predicted fleet (the same LogicHammermanAttackHelper
 	// math, panel-verified) also keeps the attacker sane if the helper ever skips.
-	internal byte[] EncodeHammermanAttacker(HammermanArmyPredictor.Fleet fleet)
+	internal byte[] EncodeHammermanAttacker(HammermanArmyPredictor.Fleet fleet, int mode)
 	{
 		var boats = new List<DataSlot>();
 		var boatLevels = new List<DataSlot>();
@@ -422,7 +428,7 @@ internal class ClientAvatar : Avatar
 		}
 
 		var attacker = (ClientAvatar)MemberwiseClone();
-		attacker.UserID = HammermanAttackerId;
+		attacker.UserID = HammermanAttackerIdFor(mode);
 		attacker.AvatarName = "Lt. Hammerman";
 		attacker.EnableAlliance = false;
 		attacker.BoatsInfo = boats;
