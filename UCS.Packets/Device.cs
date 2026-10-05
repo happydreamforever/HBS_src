@@ -87,6 +87,16 @@ internal class Device
 	internal int    PendingBattleNpcKind     = 0;
 	internal string PendingBattleNpcName     = null;
 
+	// Sculptor session clock (SculptorRandom). Every 24101 reloads the client's
+	// level: its subtick counter restarts at 0 and its startTime is the unix
+	// time sent in that 24101. HomeClientUnixTime = that sent time (seeds a
+	// sculptor that has no saved r-keys); SculptorTimerEndSubtick = the
+	// production timer's end in the current level's subticks (60 per second),
+	// so 523's speed-up cost uses the client's exact remaining seconds.
+	// -1 = no production timer known.
+	internal int    HomeClientUnixTime       = 0;
+	internal int    SculptorTimerEndSubtick  = -1;
+
 	// Coop (operation) raid tracking: set in AttackCoopBaseMessage right after the
 	// 24133 goes out — NpcDataMessage.Encode overwrites PendingBattleTargetId with
 	// the tile LevelID, so the coop raid needs its own marker — and consumed in

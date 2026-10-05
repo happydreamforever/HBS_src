@@ -1,6 +1,7 @@
 using Newtonsoft.Json.Linq;
 using UCS.Core;
 using UCS.Helpers.Binary;
+using UCS.Logic;
 
 namespace UCS.Packets.Commands.Client;
 
@@ -49,10 +50,19 @@ internal class StoreArtifactCommand : Command
 				jArray[j]["artifact_storage"][$"id{num5}"] = num4;
 			}
 		}
+		// LogicStoreArtifactCommand::execute (@0x2b5fce) -> artifactRemoved(true)
+		// -> iterateRandoms: storing the statue steps its type's seed too.
+		string stepped = SculptorRandom.IterateOnRemoval(jArray[index]["artifact_prod"] as JObject);
+		if (stepped != null)
+		{
+			Logger.Write($"[Sculptor] statue stored: {stepped}");
+		}
 		((JObject)jArray[index]["artifact_prod"]).Remove("a");
 		((JObject)jArray[index]["artifact_prod"]).Remove("b");
 		((JObject)jArray[index]["artifact_prod"]).Remove("t");
 		((JObject)jArray[index]["artifact_prod"]).Remove("id");
+		Device.SculptorTimerEndSubtick = -1;
+		Device.Player.homeBaseManager.SaveHomeBase();
 		Logger.WriteDebug($"CommandEndValue -> {CommandEndValue}");
 	}
 }

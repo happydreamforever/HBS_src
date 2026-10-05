@@ -58,7 +58,9 @@ internal class OwnHomeDataMessage : Message
 		LogAchievementProgress();
 		Data.AddInt(-1);
 		Data.AddInt(0);
-		Data.AddInt(GetClientUnixTime());
+		int clientUnixTime = GetClientUnixTime();
+		PinSculptorClock(clientUnixTime);
+		Data.AddInt(clientUnixTime);
 		Data.AddInt(0);
 		Data.AddInt(0);
 		Data.AddString(null);
@@ -275,6 +277,18 @@ internal class OwnHomeDataMessage : Message
 				building["res_pin_sub"] = 0L;
 			}
 		}
+	}
+
+	// The client reloads its level from this 24101: subticks restart at 0, the
+	// sculptor's timer restarts from the JSON "t" (load @0x301f69 ->
+	// startTimer(t) => end = t * 60), and the level's startTime is the unix
+	// time sent below. Pin both for SculptorRandom / 523.
+	private void PinSculptorClock(int clientUnixTime)
+	{
+		Device.HomeClientUnixTime = clientUnixTime;
+		JObject prod = SculptorRandom.FindProduction(Device.Player.homeBaseManager.jsonObject);
+		int? remaining = prod?.Value<int?>("t");
+		Device.SculptorTimerEndSubtick = remaining.HasValue ? remaining.Value * 60 : -1;
 	}
 
 	private static JObject FindBuilding(JArray buildings, int globalId)

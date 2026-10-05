@@ -175,12 +175,20 @@ internal class CommandFactory
 				typeof(CreateArtifactCommand)
 			},
 			{
+				523,
+				typeof(SpeedUpCreateArtifactCommand)
+			},
+			{
 				524,
 				typeof(ScrapArtifactCommand)
 			},
 			{
 				525,
 				typeof(StoreArtifactCommand)
+			},
+			{
+				537,
+				typeof(CancelArtifactProductionCommand)
 			},
 			{
 				528,

@@ -51,6 +51,8 @@ internal class GamePlayUtil
 
 	private static int _upgradeBuildingsMultiplier = 100;
 
+	private static int _createArtifactsMultiplier = 100;
+
 	private static bool _globalsReady;
 
 	private static int sqrt(int number)
@@ -115,6 +117,18 @@ internal class GamePlayUtil
 	{
 		EnsureGlobals();
 		return getSpeedUpCostWithMultiplier(_upgradeBuildingsMultiplier, max_time, rest_time);
+	}
+
+	// LogicGamePlayUtil::getSpeedUpCostCreateArtifacts(remaining, buildTime) — libg 0x2fb236:
+	// tail-calls getSpeedUpCostWithMultiplier(remaining, buildTime, G[0x1f4]) with
+	// G[0x1f4] = DIAMOND_COST_MULTIPLIER_CREATE_ARTIFACTS. Arguments are passed
+	// positionally in the client's order (the port above names them differently,
+	// but its math is the same r0/r1/r2): 0 remaining -> free.
+	// LogicSpeedUpCreateArtifactCommand::execute 0x2b5584 prices 523 with it.
+	public static int getSpeedUpCostCreateArtifacts(int remaining_time, int build_time)
+	{
+		EnsureGlobals();
+		return getSpeedUpCostWithMultiplier(remaining_time, build_time, _createArtifactsMultiplier);
 	}
 
 	// ---------------------------------------------------------------- 资源定价
@@ -325,6 +339,7 @@ internal class GamePlayUtil
 		SetGlobal("RESOURCE_BUYING_COIN_MULTIPLIER", ref _coinMultiplier);
 		SetGlobal("SPEED_UP_COST_DIVISOR", ref _speedUpDivisor);
 		SetGlobal("DIAMOND_COST_MULTIPLIER_UPGRADE_BUILDINGS", ref _upgradeBuildingsMultiplier);
+		SetGlobal("DIAMOND_COST_MULTIPLIER_CREATE_ARTIFACTS", ref _createArtifactsMultiplier);
 	}
 
 	private static void SetGlobal(string name, ref int field)
