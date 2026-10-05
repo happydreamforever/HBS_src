@@ -152,8 +152,11 @@ internal class CommandFactory
 				typeof(DebugCommand)
 			},
 			{
+				// LogicCreatePrototypeCommand (weapon lab). Was DebugCommand, which
+				// decodes nothing — the reader stayed mid-command and every later
+				// command in the batch was parsed from garbage.
 				543,
-				typeof(DebugCommand)
+				typeof(CreatePrototypeCommand)
 			},
 			{
 				545,
@@ -250,6 +253,26 @@ internal class CommandFactory
 			{
 				700,
 				typeof(HackBitsCommand)
+			},
+			{
+				// LogicStartDeepseaCommand — start a submarine dive. Payload int,int
+				// + subtick (see the class). Unknown before: its 14102 batch was
+				// dropped from this command on.
+				581,
+				typeof(StartDeepseaCommand)
+			},
+			{
+				// LogicClaimDeepseaCommand — collect a finished dive (the
+				// Submariner achievement trigger). Payload: subtick only.
+				582,
+				typeof(ClaimDeepseaCommand)
+			},
+			{
+				// LogicCoopMissionCompletedCommand — the client's mission-complete
+				// echo; carries the mission vps (Co-operator). Server summary stays
+				// authoritative for the bump.
+				12,
+				typeof(CoopMissionCompletedCommand)
 			}
 		};
 		Commands = (flag ? dictionary2 : dictionary);

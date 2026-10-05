@@ -281,6 +281,35 @@ internal class NpcDataMessage : Message
 				}
 			}
 		}
+		// Achievement battle-kind marker, from the same npcs.csv row the level
+		// resolved to. The client's buildingDestroyed (@0x2a3d24) dispatches on
+		// the LogicNpcData flags of the defended base: boss (win_boss), event
+		// (win_event) and gearheart ride different flags; our csv mirror of those
+		// flags is IsEvent / IsGearheartEvent / the level/bossfight/ level files.
+		Device.PendingBattleNpcKind = 0;
+		Device.PendingBattleNpcName = null;
+		int npcRowIndex = num8 - 17000000;
+		Npcs npcRow = (npcRowIndex >= 0 && npcRowIndex < datas.Count) ? (Npcs)datas[npcRowIndex] : null;
+		if (npcRow != null)
+		{
+			if (npcRow.IsGearheartEvent)
+			{
+				Device.PendingBattleNpcKind = 3;
+			}
+			else if (npcRow.IsEvent)
+			{
+				Device.PendingBattleNpcKind = 2;
+			}
+			else if (text != null && text.StartsWith("level/bossfight/boss", StringComparison.Ordinal))
+			{
+				Device.PendingBattleNpcKind = 1;
+			}
+			if (Device.PendingBattleNpcKind != 0)
+			{
+				Device.PendingBattleNpcName = npcRow.Name;
+				Logger.Write($"[Achievement] npc battle kind {Device.PendingBattleNpcKind} ({npcRow.Name}) for tile {LevelID}");
+			}
+		}
 		JObject jsonObject = Device.Player.homeBaseManager.jsonObject;
 		JArray jArray = (JArray)jsonObject["buildings"];
 		Data.AddInt(0);

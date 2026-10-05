@@ -2,7 +2,9 @@ using System.IO;
 using UCS.Core;
 using UCS.Core.Network;
 using UCS.Helpers.Binary;
+using UCS.Logic;
 using UCS.Logic.Enums;
+using UCS.Logic.Manager;
 using UCS.Packets.Commands.Server;
 using UCS.Packets.Messages.Server;
 
@@ -75,6 +77,15 @@ internal class EndCombatCommand : Command
 
 		Logger.Write($"[Outpost] Player {playerId} captured {npcName} (tile {levelId}), +" +
 		             $"{prod} res{Device.PendingOutpostRes}");
+
+		// control_outposts ("Control <n> resource bases") is a STATE, not a
+		// counter: the client's buildingDestroyed outpost case (@0x2a3dc6)
+		// writes getPlayerMap()->getOutpostCount() straight into the progress.
+		// Re-sync from the db on every capture so all three tiers show the
+		// live count.
+		int owned = OutpostManager.GetOwnedCount(playerId);
+		Achievements.SetGroup(Device.Player.Avatar, "control_outposts", owned, "outpost captured");
+		VictoryPointManager.PersistAvatar(Device.Player.Avatar);
 
 		// Clear pending state.
 		Device.PendingOutpostLevelId    = 0;

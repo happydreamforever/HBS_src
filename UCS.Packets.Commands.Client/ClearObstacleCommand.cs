@@ -1,6 +1,8 @@
 using Newtonsoft.Json.Linq;
 using UCS.Core;
 using UCS.Helpers.Binary;
+using UCS.Logic;
+using UCS.Logic.Manager;
 
 namespace UCS.Packets.Commands.Client;
 
@@ -37,5 +39,10 @@ internal class ClearObstacleCommand : Command
 		jArray[ObjectIndex - 503000000]["hb_del"] = true;
 		Logger.WriteDebug($"ObjectIndex -> {ObjectIndex}");
 		Logger.WriteDebug($"value1 -> {value1}, value2 -> {value2}");
+		// clear_obstacles ("Remove <n> trees and rocks"): the client bumps its
+		// own counter in obstacleCleared (@0x2a3b9a, +1 per removal on the
+		// player's home) — mirror it server-side so the value survives relogin.
+		Achievements.Bump(Device.Player.Avatar, "clear_obstacles", null, 1, "obstacle cleared");
+		VictoryPointManager.PersistAvatar(Device.Player.Avatar);
 	}
 }

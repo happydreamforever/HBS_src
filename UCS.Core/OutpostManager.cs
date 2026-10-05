@@ -76,6 +76,19 @@ public static class OutpostManager
         return -1;
     }
 
+    // How many outposts this player currently controls — the client's
+    // control_outposts achievement is SET to exactly this number (absolute,
+    // not a counter: buildingDestroyed's outpost case @0x2a3dc6 writes
+    // getOutpostCount() straight into the progress).
+    public static int GetOwnedCount(long ownerId)
+    {
+        int count = 0;
+        foreach (var prop in Outposts.Properties())
+            if (prop.Value.Value<long>("owner") == ownerId)
+                count++;
+        return count;
+    }
+
     // Returns the levelId matching both ownerId and a specific levelId (for multi-outpost).
     public static int FindByOwnerAndId(long ownerId, int levelId)
     {

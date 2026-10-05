@@ -1,6 +1,8 @@
 using Newtonsoft.Json.Linq;
 using UCS.Core;
 using UCS.Helpers.Binary;
+using UCS.Logic;
+using UCS.Logic.Manager;
 
 namespace UCS.Packets.Commands.Client;
 
@@ -59,5 +61,11 @@ internal class ScrapArtifactCommand : Command
 		}
 		Logger.WriteDebug($"StorageIndex -> {StorageIndex}");
 		Logger.WriteDebug($"CommandEndValue -> {CommandEndValue}");
+		// artisan ("Salvage <n> statues"): both scrap paths (the sculptor's
+		// fresh output, StorageIndex -1, and a statue from storage) are one
+		// salvage each. The client bumps scrappedArtifact (@0x2a4010, +1) from
+		// exactly this command's execute (@0x2b49e0).
+		Achievements.Bump(Device.Player.Avatar, "artisan", null, 1, "statue salvaged");
+		VictoryPointManager.PersistAvatar(Device.Player.Avatar);
 	}
 }

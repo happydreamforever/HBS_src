@@ -736,11 +736,12 @@ public static class AllianceManager
 			attackCount += b.AttackCount;
 			sabotageCount += b.SabotageCount;
 		}
+		int vpsGained = attackCount * 10 + sabotageCount * 5;
 		CoopMissionSummaryStreamEntry summaryEntry = new CoopMissionSummaryStreamEntry
 		{
 			MissionId = completed.CoopMission.MissionId,
 			Difficulty = completed.CoopMission.Difficulty,
-			VpsGained = attackCount * 10 + sabotageCount * 5,
+			VpsGained = vpsGained,
 			TotalVps = completed.Score + attackCount * 10 + sabotageCount * 5,
 			AttackCount = attackCount,
 			SabotageCount = sabotageCount,
@@ -757,6 +758,15 @@ public static class AllianceManager
 			ActivityLogManager.StoreActivityForActivityLog(member.AvatarId, 1, summaryData, summaryEntry.EntryID, true);
 		}
 		Logger.Write($"[Alliance] coop mission {completed.CoopMission.MissionId} completed: summary entry sent (attacks={attackCount}, sabotages={sabotageCount}, players notified)");
+		// coopvps ("Gain <n> task force points from a single operation" =
+		// Co-operator): the client ADDS the mission's points per completed
+		// operation (LogicCoopMissionCompletedCommand::execute @0x2ff848 ->
+		// coopMissionCompleted @0x2a3f40, a plain cumulative add). Credit every
+		// member — online and offline — with the same mission total.
+		foreach (AllianceMember member in completed.Members)
+		{
+			Achievements.BumpOffline(member.AvatarId, "coopvps", vpsGained, "coop mission completed");
+		}
 	}
 
 	public static bool TryGetCoopBase(long allianceId, int baseIndex, out Alliance alliance, out CoopBase coopBase)

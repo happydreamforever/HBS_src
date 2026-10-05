@@ -59,9 +59,36 @@ namespace UCS.Packets.Messages.Client
             // the same 24101 the client re-decodes right after the battle.
             // Stars >= 1 == enemy HQ destroyed == win (a Boom battle cannot be
             // won without taking the HQ).
-            if (Stars >= 1)
+            //
+            // destroy (Conqueror) is PLAYER-BASES-ONLY in the client:
+            // buildingDestroyed's ActionData case (@0x2a3d6c) bumps only when
+            // the DEFENDER avatar's +0xcc() == 1 — "Destroy <n> enemy player
+            // bases". NPC/event/outpost wins must not count, so the bump moved
+            // into the !isNpc branch below.
+            if (!isNpc && Stars >= 1)
             {
                 Achievements.Bump(Device.Player.Avatar, "destroy", null, 1, "battle won");
+            }
+            // Event-base wins, keyed on the kind NpcDataMessage recorded from
+            // npcs.csv (the server's mirror of the client's LogicNpcData flags):
+            //   win_boss (@0x2a3d88 case)   — Hammerman Lt. boss HQ taken,
+            //   win_event (@0x2a3de8 case)  — Dr. T stage HQ taken,
+            //   gearheart (@0x2a4020)       — War Factory points = damage done.
+            // Both boss/event cases in the client also require the HQ itself
+            // (isTownHallOrCommandCenter) == Stars >= 1 here.
+            if (isNpc && Stars >= 1 && Device.PendingBattleNpcKind == 1)
+            {
+                Achievements.Bump(Device.Player.Avatar, "win_boss", null, 1, "boss base destroyed");
+            }
+            if (isNpc && Stars >= 1 && Device.PendingBattleNpcKind == 2)
+            {
+                Achievements.Bump(Device.Player.Avatar, "win_event", null, 1, "Dr. T stage destroyed");
+            }
+            if (isNpc && Device.PendingBattleNpcKind == 3 && DestructionPct > 0)
+            {
+                // The real client awards War Factory points for damage dealt,
+                // win or lose — a lost raid still banked its percentage.
+                Achievements.Bump(Device.Player.Avatar, "gearheart", null, DestructionPct, "war factory damage");
             }
             if (LootGold > 0)
             {
@@ -104,6 +131,8 @@ namespace UCS.Packets.Messages.Client
 
             Device.PendingBattleTargetId = 0L;
             Device.PendingBattleIsNpc = false;
+            Device.PendingBattleNpcKind = 0;
+            Device.PendingBattleNpcName = null;
             Device.PlayerState = State.LOGGED;
 
             new OwnHomeDataMessage(Device).Send();

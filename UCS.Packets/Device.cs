@@ -77,6 +77,16 @@ internal class Device
 	// device per destroyed building and never reports the outcome.
 	internal int    PendingNpcBuildingCount  = 0;
 
+	// NPC battle KIND, resolved from the npcs.csv row of the level 24133 served
+	// (mirrors the client's LogicNpcData flags the achievement reader keys on):
+	// 0 = plain npc/none, 1 = Hammerman Lt. boss base (level/bossfight/bossN,
+	// client win_boss), 2 = Dr. T event island (IsEvent, client win_event),
+	// 3 = War Factory (IsGearheartEvent, client gearheart points). Consumed by
+	// AttackResultMessage's achievement hooks; cleared with the other pending
+	// battle fields at settle.
+	internal int    PendingBattleNpcKind     = 0;
+	internal string PendingBattleNpcName     = null;
+
 	// Coop (operation) raid tracking: set in AttackCoopBaseMessage right after the
 	// 24133 goes out — NpcDataMessage.Encode overwrites PendingBattleTargetId with
 	// the tile LevelID, so the coop raid needs its own marker — and consumed in

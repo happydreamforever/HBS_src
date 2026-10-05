@@ -2,7 +2,9 @@ using Newtonsoft.Json.Linq;
 using UCS.Core;
 using UCS.Files.CSV_Logic;
 using UCS.Helpers.Binary;
+using UCS.Logic;
 using UCS.Logic.DataSlots;
+using UCS.Logic.Manager;
 
 namespace UCS.Packets.Commands.Client;
 
@@ -133,6 +135,12 @@ internal class UpgradeUnitCommand : Command
 		Logger.WriteDebug($"IsInstant -> {IsInstant}");
 		Logger.WriteDebug($"CommandEndValue -> {CommandEndValue}");
 
+		// armourer ("Do <n> armory upgrades"): the client tracks it as an avatar
+		// stat (refreshStatus @0x2a3a38 reads vtable+0xdc) — count every upgrade
+		// the armory starts (timed or instant) server-side.
+		Achievements.Bump(Device.Player.Avatar, "armourer", null, 1, "armory upgrade started");
+		VictoryPointManager.PersistAvatar(Device.Player.Avatar);
+
 		Device.Player.homeBaseManager.ProcessAndSave();
 	}
 
@@ -169,6 +177,9 @@ internal class UpgradeUnitCommand : Command
 		}
 		}
 		Logger.WriteDebug($"Direct upgrade applied: UpgradeGlobalID={UpgradeGlobalID}");
+		// armourer — the instant/fallback armory path is one upgrade too.
+		Achievements.Bump(Device.Player.Avatar, "armourer", null, 1, "armory upgrade (direct)");
+		VictoryPointManager.PersistAvatar(Device.Player.Avatar);
 	}
 
 	private static int GetXpGain(int[] xpGain, int currentLevel)

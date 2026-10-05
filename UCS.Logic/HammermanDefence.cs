@@ -1,5 +1,6 @@
 using System.IO;
 using UCS.Core;
+using UCS.Logic.Manager;
 
 namespace UCS.Logic;
 
@@ -38,7 +39,26 @@ internal static class HammermanDefence
 		{
 			avatar.HammermanStage = previousStage + 1;
 		}
-		Logger.Write($"[Hammerman] settled defence for player {avatar.UserID}: stage {previousStage} -> {avatar.HammermanStage}");
+		// hammerman ("Victoriously defend against <n> Lt. Hammerman troops" =
+		// Hammer Down): the client counts troops killed via
+		// hammermanTroopsKilled (@0x2a4018) during the native defence — the
+		// outcome-agnostic settle treats the defended wave as held, so credit
+		// the wave's full fleet (the predictor = exactly what the Defend panel
+		// and the wave deploy).
+		HammermanArmyPredictor.Fleet fleet = HammermanArmyPredictor.ComputeFleet(previousStage);
+		int troops = 0;
+		if (fleet?.Boats != null)
+		{
+			for (int i = 0; i < fleet.Boats.Count; i++)
+			{
+				troops += fleet.Boats[i].Count;
+			}
+		}
+		if (troops > 0)
+		{
+			Achievements.Bump(avatar, "hammerman", null, troops, "hammerman defence settled");
+		}
+		Logger.Write($"[Hammerman] settled defence for player {avatar.UserID}: stage {previousStage} -> {avatar.HammermanStage} (fleet {troops} troops)");
 		Save(avatar);
 	}
 
