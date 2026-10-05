@@ -70,7 +70,16 @@ internal class BuyBuildingCommand : Command
 		int[] array = new int[4] { 1000001, 1000002, 1000003, 1000004 };
 		if (BuildingID == 1000011)
 		{
-			jObject.Add("artifact_prod", new JObject());
+			// Pre-seed the 12 LogicRandoms the artifact production component keeps
+			// (client initializeRandomIfNeeded @0x3016ac seeds missing entries with
+			// serverSeconds + 8*i). Seeding here on the server clock — instead of
+			// letting the client seed at its first Create press — removes the ±1s
+			// clock skew: both sides then roll the bonus from the same saved seeds.
+			long seedTs = UCS.Logic.Manager.TimeManager.getLocalTimeStamp();
+			var prodSeed = new JObject();
+			for (int seedIdx = 0; seedIdx < 12; seedIdx++) prodSeed[$"r{seedIdx}"] = (int)(seedTs + 8 * seedIdx);
+			for (int seedIdx = 0; seedIdx < 36; seedIdx++) prodSeed[$"c{seedIdx}"] = 0;
+			jObject.Add("artifact_prod", prodSeed);
 		}
 		if (BuildingID == 1000066)
 		{

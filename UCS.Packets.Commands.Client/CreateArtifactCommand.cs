@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Newtonsoft.Json.Linq;
 using UCS.Core;
 using UCS.Core.Network;
+using UCS.Files;
 using UCS.Helpers.Binary;
 using UCS.Logic.Manager;
 using UCS.Packets.Messages.Server;
@@ -15,8 +17,29 @@ namespace UCS.Packets.Commands.Client;
 // artifactBuildingGlobalId uses the client's named-row indexing scheme (only named CSV rows
 // count, continuation level-rows are skipped). Known IDs:
 //   1000012 Common Artifact   1000039 Common Ice   1000042 Common Fire   1000045 Common Dark
-//   1000013 Rare Artifact     1000040 Rare Ice      1000043 Rare Fire     1000046 Rare Dark
-//   1000014 Epic Artifact     1000041 Epic Ice      1000044 Epic Fire     1000047 Epic Dark
+//   1000013 Rare Artifact     1000040 Rare Ice     1000043 Rare Fire     1000046 Rare Dark
+//   1000014 Epic Artifact     1000041 Epic Ice     1000044 Epic Fire     1000047 Epic Dark
+//
+// BOTH sides run this command locally (client-simulated), so the client rolls its own
+// bonus while this server rolled another — device showed "Gold Production 13%" while the
+// save said a=0 b=6. The roll below is an exact mirror of the client's
+// LogicArtifactProductionComponent::createRandomAttribute (libg 30.125 @0x30173c):
+//   1. rng = the artifact type's own LogicRandom (slot = artifacts.csv named-row ordinal,
+//      seeds persisted as artifact_prod r0-r11; missing seeds = serverSeconds + 8*i)
+//   2. three warm-up rand(100) (discarded)
+//   3. slot roll: total = Σ BoostProbability, roll1 = rand(total), scan i = count-1..0
+//      acc += prob[i]; first i with roll1 < acc wins (descending = rarest checked first)
+//   4. bonus roll: candidates = artifact_bonuses rows whose ArtifactType == the artifact's
+//      (BoostStone excluded when the player holds 0 stone, BoostMetal with 0 iron —
+//      LogicAvatar::getResourceCount gate @0x3018be), weight w = max(1, maxC+1-c[12*tier+j])
+//      where c0-c35 are the anti-duplicate counters removed statues increment; descending
+//      weighted scan picks a = bonus row ordinal
+//   5. value roll: percentages around the slot (sb=0 → P[0]..P[1]; last → P[sb-1]..P[sb];
+//      middle → P[sb-1]..P[sb+1], skipping P[sb]) scaled by the bonus's BoostMultiplier/100,
+//      b = max(1, loScaled + rand(max(1, hiScaled-loScaled+1)))
+//   6. the rng state is restored after the roll — r0-r11 stay untouched
+// Validated against device rolls: Rare gold 13% and Epic stone 38% / iron 33% are all
+// slot-1 draws of this exact sequence ([12,16] and [30,40] scaled intervals).
 internal class CreateArtifactCommand : Command
 {
     internal int CommandEndValue;
@@ -90,37 +113,68 @@ internal class CreateArtifactCommand : Command
             return;
         }
 
+        // Resolve the roll inputs from the csv tables exactly like the client's
+        // getArtifactData does: the artifacts.csv group whose NAME equals the buildings.csv
+        // row name; its row ordinal is the LogicRandom slot (and the r{i} key index).
+        ArtifactRollInput input = ResolveRollInput(def);
+        if (input == null)
+        {
+            Logger.WriteDebug($"CreateArtifactCommand: no artifacts.csv group named '{def.Name}'");
+            return;
+        }
+
+        // Read the persisted per-sculptor state BEFORE rewriting it. r0-r11 = the 12
+        // LogicRandom seeds; c0-c35 = the anti-duplicate counters the client bumps in
+        // iterateRandoms when a statue is removed. Both pass through unchanged.
+        long nowTs = TimeManager.getLocalTimeStamp();
+        var r = new int[12];
+        int savedSeeds = 0;
+        for (int i = 0; i < 12; i++)
+        {
+            string key = $"r{i}";
+            if (artProd[key] == null)
+            {
+                break;
+            }
+            r[i] = artProd.Value<int>(key);
+            savedSeeds = i + 1;
+        }
+        // initializeRandomIfNeeded (@0x3016ac) appends missing LogicRandoms one at a time,
+        // seeding each with serverSeconds + 8*(appended ordinal). For a fresh sculptor that
+        // is serverSeconds + 8*i; for a partially-saved array the base shifts by savedSeeds.
+        for (int i = savedSeeds; i < 12; i++)
+        {
+            r[i] = (int)nowTs + 8 * (i - savedSeeds);
+        }
+
+        var c = new int[36];
+        for (int i = 0; i < 36; i++)
+        {
+            string key = $"c{i}";
+            if (artProd[key] != null)
+            {
+                c[i] = artProd.Value<int>(key);
+            }
+        }
+
+        // Roll exactly what the device will roll.
+        int bonusType = RollArtifact(input, r[input.Ordinal], c, avatar.Resource_Resource3, avatar.Resource_Resource4,
+            out int slot, out int roll1, out int roll2);
+
+        if (bonusType < 0)
+        {
+            Logger.WriteDebug("CreateArtifactCommand: roll failed (empty probability table)");
+            return;
+        }
+
         // Deduct pieces
         SetPieceCount(avatar, def.PieceResource, current - def.PiecesNeeded);
 
         // Save avatar profile (piece counts live there, not in homebase JSON)
         File.WriteAllText($"Saves/pp/{avatar.UserID}.json", avatar.SaveTOJSONHBVer);
 
-        // Pick random bonus type and value
-        var rng = new Random();
-        int[] eligibleBonusTypes = GetEligibleBonusTypes(def.ArtifactType);
-        int bonusType = eligibleBonusTypes[rng.Next(eligibleBonusTypes.Length)];
-        int bonusValue = PickBoostValue(def.Tier, rng);
-
-        // Preserve existing r0–r11 seeds (they persist across productions; only seed fresh
-        // ones if the sculptor was placed without them — BuyBuildingCommand bug workaround).
-        long nowTs = TimeManager.getLocalTimeStamp();
-        var r = new int[12];
-        for (int i = 0; i < 12; i++)
-        {
-            string key = $"r{i}";
-            r[i] = (artProd[key] != null)
-                ? artProd.Value<int>(key)
-                : (int)(nowTs + 8 * i);
-        }
-
-        // Pre-roll c0–c35: 3 values per bonus-type per tier (Common=c[0..11],
-        // Rare=c[12..23], Epic=c[24..35]).  Use the corresponding r* seed.
-        var c = new int[36];
-        for (int i = 0; i < 36; i++)
-            c[i] = Math.Abs(r[i % 12]) % 100 + 1;
-
-        // Rewrite artifact_prod in-place, preserving object reference
+        // Rewrite artifact_prod in-place, preserving object reference. r0-r11 and c0-c35 go
+        // back untouched (createRandomAttribute restores the rng state when it finishes).
         var prod = (JObject)artProd;
         prod.RemoveAll();
         prod["t"] = def.BuildTimeS;
@@ -130,7 +184,311 @@ internal class CreateArtifactCommand : Command
         for (int i = 0; i < 12; i++) prod[$"r{i}"] = r[i];
         for (int i = 0; i < 36; i++) prod[$"c{i}"] = c[i];
 
-        Logger.WriteDebug($"CreateArtifactCommand: started {def.Name} a={bonusType} b={bonusValue} t={def.BuildTimeS}");
+        Logger.Write($"[Sculptor] player {avatar.UserID} created {def.Name}: bonus {BonusName(bonusType)} " +
+            $"(a={bonusType}) {bonusValue}% (b={bonusValue}) from slot {slot} " +
+            $"[roll1={roll1}, roll2={roll2}, seed r{input.Ordinal}={r[input.Ordinal]}]");
+    }
+
+    // ── The mirrored client roll ─────────────────────────────────────────────
+
+    // Roll inputs for one artifact type, straight from artifacts.csv.
+    private sealed class ArtifactRollInput
+    {
+        public string Name;
+        public int Ordinal;           // named-row index in artifacts.csv = randoms slot / r-key
+        public int[] BoostPercentage;    // one value per csv continuation row
+        public int[] BoostProbability;   // same length
+        public int Tier;              // 0=Common 1=Rare 2=Epic
+        public int ArtifactType;      // 1=Standard 2=Ice 3=Fire 4=Dark
+    }
+
+    private sealed class BonusRow
+    {
+        public string Name;
+        public int Multiplier;        // BoostMultiplier
+        public int ArtifactType;
+    }
+
+    private static Table _artifactsTable;
+    private static Table _bonusesTable;
+    private static BonusRow[] _bonusRows;
+
+    private static Table ArtifactsTable =>
+        _artifactsTable ?? (_artifactsTable = new Table("Gamefiles/csv/artifacts.csv"));
+
+    private static BonusRow[] BonusRows
+    {
+        get
+        {
+            if (_bonusRows != null)
+            {
+                return _bonusRows;
+            }
+            _bonusesTable = new Table("Gamefiles/csv/artifact_bonuses.csv");
+            var rows = new List<BonusRow>();
+            for (int i = 0; i < _bonusesTable.GetRowCount(); i++)
+            {
+                Row row = _bonusesTable.GetRowAt(i);
+                var bonus = new BonusRow
+                {
+                    Name = row.Name,
+                    Multiplier = ParseInt(_bonusesTable.Columns["BoostMultiplier"]._data[row._start]),
+                    ArtifactType = ParseInt(_bonusesTable.Columns["ArtifactType"]._data[row._start]),
+                };
+                rows.Add(bonus);
+            }
+            _bonusRows = rows.ToArray();
+            return _bonusRows;
+        }
+    }
+
+    private static ArtifactRollInput ResolveRollInput(ArtifactDef def)
+    {
+        Table table;
+        try
+        {
+            table = ArtifactsTable;
+        }
+        catch (Exception ex)
+        {
+            Logger.WriteDebug($"CreateArtifactCommand: artifacts.csv unreadable: {ex.Message}");
+            return null;
+        }
+        for (int i = 0; i < table.GetRowCount(); i++)
+        {
+            Row row = table.GetRowAt(i);
+            if (!row.Name.Equals(def.Name, StringComparison.Ordinal))
+            {
+                continue;
+            }
+            var pctCol = table.Columns["BoostPercentage"]._data;
+            var probCol = table.Columns["BoostProbability"]._data;
+            var pct = new List<int>();
+            var prob = new List<int>();
+            int lastPct = 0;
+            int lastProb = 0;
+            for (int j = row._start; j < row._end; j++)
+            {
+                if (pctCol[j] != string.Empty)
+                {
+                    lastPct = ParseInt(pctCol[j]);
+                }
+                if (probCol[j] != string.Empty)
+                {
+                    lastProb = ParseInt(probCol[j]);
+                }
+                pct.Add(lastPct);
+                prob.Add(lastProb);
+            }
+            if (i > 11)
+            {
+                // The per-sculptor seed array holds 12 LogicRandoms (r0-r11); the stock
+                // artifacts.csv has exactly 12 named groups.
+                Logger.WriteDebug($"CreateArtifactCommand: artifacts.csv row ordinal {i} out of seed range");
+                return null;
+            }
+            return new ArtifactRollInput
+            {
+                Name = row.Name,
+                Ordinal = i,
+                BoostPercentage = pct.ToArray(),
+                BoostProbability = prob.ToArray(),
+                Tier = def.Tier,
+                ArtifactType = def.ArtifactType,
+            };
+        }
+        return null;
+    }
+
+    // Exact mirror of createRandomAttribute (@0x30173c). Returns the bonus ordinal
+    // (artifact_bonuses.csv row) or -1 when the probability table is degenerate.
+    private static int RollArtifact(ArtifactRollInput input, int seed, int[] c, int stoneCount, int ironCount,
+        out int slot, out int roll1, out int roll2)
+    {
+        slot = -1;
+        roll1 = -1;
+        roll2 = -1;
+        var rng = new LogicRandom(seed);
+
+        // Three warm-up draws, results discarded (@0x3017a4).
+        rng.Rand(100);
+        rng.Rand(100);
+        rng.Rand(100);
+
+        // Phase 1 — percentage slot (@0x3017b0-0x30188a).
+        int[] prob = input.BoostProbability;
+        int total = 0;
+        for (int i = 0; i < prob.Length; i++)
+        {
+            total += prob[i];
+        }
+        if (prob.Length < 1 || total < 1)
+        {
+            return -1;
+        }
+        roll1 = rng.Rand(total);
+        int acc = 0;
+        slot = -1;
+        for (int i = prob.Length - 1; i >= 0; i--)
+        {
+            acc += prob[i];
+            if (roll1 < acc)
+            {
+                slot = i;
+                break;
+            }
+        }
+        if (slot < 0)
+        {
+            return -1; // client asserts here
+        }
+
+        // Phase 2 — bonus pick (@0x3018be-0x301ae4). Candidates = artifact_bonuses rows of
+        // this artifact's element, minus BoostStone/BoostMetal when stone/iron is 0.
+        var candidates = new List<int>();
+        BonusRow[] bonuses = BonusRows;
+        for (int j = 0; j < bonuses.Length; j++)
+        {
+            if (bonuses[j].ArtifactType != input.ArtifactType)
+            {
+                continue;
+            }
+            if (stoneCount <= 0 && bonuses[j].Name.Equals("BoostStone", StringComparison.Ordinal))
+            {
+                continue;
+            }
+            if (ironCount <= 0 && bonuses[j].Name.Equals("BoostMetal", StringComparison.Ordinal))
+            {
+                continue;
+            }
+            candidates.Add(j);
+        }
+        if (candidates.Count < 1)
+        {
+            return -1;
+        }
+        // c layout = bonusCount * tier + bonusOrdinal, bonusCount taken live from the
+        // bonuses table exactly like the client's mla (itemCount * tier + instanceID).
+        int tierBase = bonuses.Length * input.Tier;
+        int maxC = 0;
+        for (int k = 0; k < candidates.Count; k++)
+        {
+            int v = c[tierBase + candidates[k]];
+            if (v > maxC)
+            {
+                maxC = v;
+            }
+        }
+        var weights = new int[candidates.Count];
+        int total2 = 0;
+        for (int k = 0; k < candidates.Count; k++)
+        {
+            weights[k] = Math.Max(1, maxC + 1 - c[tierBase + candidates[k]]);
+            total2 += weights[k];
+        }
+        roll2 = rng.Rand(total2);
+        acc = 0;
+        int pick = -1;
+        for (int k = candidates.Count - 1; k >= 0; k--)
+        {
+            acc += weights[k];
+            if (roll2 < acc)
+            {
+                pick = k;
+                break;
+            }
+        }
+        if (pick < 0)
+        {
+            return -1; // client asserts here
+        }
+        int bonus = candidates[pick];
+        int multiplier = bonuses[bonus].Multiplier;
+
+        // Phase 3 — value roll (@0x301b48-0x301cb2). Neighbour percentages around the slot,
+        // scaled by the bonus multiplier, uniform inside the scaled interval.
+        int[] pct = input.BoostPercentage;
+        int lo;
+        int hi;
+        if (slot == 0)
+        {
+            lo = pct[0];
+            hi = pct[1];
+        }
+        else if (slot == pct.Length - 1)
+        {
+            lo = pct[slot - 1];
+            hi = pct[slot];
+        }
+        else
+        {
+            lo = pct[slot - 1];
+            hi = pct[slot + 1];
+        }
+        int loScaled = lo * multiplier / 100;
+        int hiScaled = hi * multiplier / 100;
+        int bound = Math.Max(1, hiScaled - loScaled + 1);
+        int value = Math.Max(1, loScaled + rng.Rand(bound));
+
+        // The client restores the rng state here (setState(entrySeed) @0x301cb6) — the roll
+        // is state-transparent, so r{input.Ordinal} goes back to the save untouched.
+        rng.SetState(seed);
+        return bonus;
+    }
+
+    private static string BonusName(int ordinal)
+    {
+        BonusRow[] bonuses = BonusRows;
+        if (ordinal >= 0 && ordinal < bonuses.Length)
+        {
+            return bonuses[ordinal].Name;
+        }
+        return $"bonus{ordinal}";
+    }
+
+    private static int ParseInt(string cell) =>
+        int.TryParse((cell ?? string.Empty).Trim(), out int value) ? value : 0;
+
+    // ── The client's LogicRandom (@0x3a3a38-0x3a3b52) ────────────────────────
+
+    private sealed class LogicRandom
+    {
+        private int _state;
+
+        internal LogicRandom(int seed)
+        {
+            _state = seed;
+        }
+
+        internal void SetState(int state)
+        {
+            _state = state;
+        }
+
+        // next(state) @0x3a3ac0: 0 maps to -1 first (xorshift fixed point), then
+        // x ^= x << 13; x ^= x >> 17 (ASR — arithmetic, C# int >> matches); x ^= x << 5.
+        private int Next()
+        {
+            int x = _state == 0 ? -1 : _state;
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            _state = x;
+            return x;
+        }
+
+        // rand(bound) @0x3a3af2: bound < 1 returns 0 WITHOUT advancing the state;
+        // otherwise x = next(), state = x, return |x| % bound (the negative branch is
+        // rsbs + idivmod, i.e. (-x) % bound — reproduces INT_MIN exactly, like the client).
+        internal int Rand(int bound)
+        {
+            if (bound < 1)
+            {
+                return 0;
+            }
+            int x = Next();
+            return x < 0 ? -x % bound : x % bound;
+        }
     }
 
     // ── Artifact type table (BuildingID → definition) ────────────────────────
@@ -169,39 +527,6 @@ internal class CreateArtifactCommand : Command
             case 1000047: def = new ArtifactDef("Epic Artifact Dark",  "EpicPieceDark",   7, 36000, 4, 2); return true;
             default:      def = default; return false;
         }
-    }
-
-    // Bonus type indices 0-11 (artifact_bonuses.csv rows, 0-based).
-    // ArtifactType column in artifact_bonuses filters which element can receive each bonus.
-    //   ArtifactType=1 → Standard, =2 → Ice, =3 → Fire, =4 → Dark
-    private static int[] GetEligibleBonusTypes(int artifactType)
-    {
-        switch (artifactType)
-        {
-            case 1:  return new[] { 0, 1, 2, 3, 11 };  // Gold, Wood, Stone, Metal, AllResources
-            case 2:  return new[] { 5, 7 };             // BuildingHP, BuildingDamage
-            case 3:  return new[] { 4, 6 };             // TroopHP, TroopDamage
-            case 4:  return new[] { 8, 9, 10 };         // GunshipEnergy, Loot, ArtifactDrop
-            default: return new[] { 0 };
-        }
-    }
-
-    // BoostPercentage options from artifacts.csv (weighted, but we sample uniformly here).
-    private static int[] BoostValuesForTier(int tier)
-    {
-        switch (tier)
-        {
-            case 0:  return new[] { 3, 4, 5 };
-            case 1:  return new[] { 6, 7, 8, 9, 10 };
-            case 2:  return new[] { 12, 14, 16, 18, 20, 21, 22, 23, 24, 25 };
-            default: return new[] { 3 };
-        }
-    }
-
-    private static int PickBoostValue(int tier, Random rng)
-    {
-        int[] vals = BoostValuesForTier(tier);
-        return vals[rng.Next(vals.Length)];
     }
 
     // ── Resource helpers (reads/writes ClientAvatar.Resource_* by name) ───────
