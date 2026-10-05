@@ -378,6 +378,59 @@ internal class ClientAvatar : Avatar
 		}
 	}
 
+	// The attacker of the LIVE Hammerman defence (24107, HammermanDefendHomeDataMessage).
+	// The client patch patchLibgHammermanLiveBattle keys on this id: when
+	// loadDirectAttackState loads an attacker whose LogicLong id is
+	// 0x48414D52_48414D52 ("HAMR" in both halves, so the check is order-free) it
+	// runs LogicHammermanAttackHelper::setHammermanAttackDataToAvatar on it and
+	// starts the event AI (LogicGameMode::startHammermanAttack). A real player
+	// is never attacked by an avatar with this id.
+	internal const long HammermanAttackerId = 0x48414D5248414D52L;
+
+	private const int HammermanLandingShipDataId = 28000000;
+
+	private const int HammermanLandingShipLevel = 19;
+
+	private const int HammermanEmptyBoatUnitId = 4000000;
+
+	// A shallow copy of this avatar encoded as Hammerman: the magic id, his name,
+	// no alliance, and the predicted fleet in the three boat lists. The boat
+	// lists hold EXACTLY fleet.BoatCount slots because setHammermanAttackDataToAvatar
+	// rewrites them by index (commodityCountSetHelperBoatTroops(i, unit, count),
+	// setCommodityBoatLevelHelper(i, 19)) and must find every slot it writes;
+	// pre-filling them with the predicted fleet (the same LogicHammermanAttackHelper
+	// math, panel-verified) also keeps the attacker sane if the helper ever skips.
+	internal byte[] EncodeHammermanAttacker(HammermanArmyPredictor.Fleet fleet)
+	{
+		var boats = new List<DataSlot>();
+		var boatLevels = new List<DataSlot>();
+		var levels = new List<DataSlot>();
+		int next = 0;
+		for (int i = 0; i < fleet.BoatCount; i++)
+		{
+			HammermanArmyPredictor.FleetBoat boat = null;
+			if (next < fleet.Boats.Count && fleet.Boats[next].BoatIndex == i)
+			{
+				boat = fleet.Boats[next++];
+			}
+			boats.Add(new DataSlot(boat != null ? boat.UnitGlobalId : HammermanEmptyBoatUnitId, boat != null ? boat.Count : 0));
+			boatLevels.Add(new DataSlot(HammermanLandingShipDataId, HammermanLandingShipLevel));
+			if (boat != null && !levels.Exists(slot => slot.Data == boat.UnitGlobalId))
+			{
+				levels.Add(new DataSlot(boat.UnitGlobalId, boat.Level));
+			}
+		}
+
+		var attacker = (ClientAvatar)MemberwiseClone();
+		attacker.UserID = HammermanAttackerId;
+		attacker.AvatarName = "Lt. Hammerman";
+		attacker.EnableAlliance = false;
+		attacker.BoatsInfo = boats;
+		attacker.BoatLevel = boatLevels;
+		attacker.CharacterLevel = levels;
+		return attacker.Encode;
+	}
+
 	private List<byte> EncodeHammermanEventTestValues(JToken configuredValues)
 	{
 		if (configuredValues is JArray configuredArray)

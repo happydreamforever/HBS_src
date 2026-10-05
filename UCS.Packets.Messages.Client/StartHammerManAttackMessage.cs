@@ -7,6 +7,18 @@ using UCS.Packets.Messages.Server;
 
 namespace UCS.Packets.Messages.Client;
 
+// 14185 — the Defend press. GameMode::update (@0x2897d0) sets transition 5, sends
+// this EMPTY message and then WAITS in the loading screen for the server's battle
+// load; the 30.125 client never starts the event defence on its own.
+//
+// LIVE (default): answer with 24107 HammermanDefendHomeDataMessage — a direct-
+// attack battle on the player's own base with Hammerman as the attacker. The
+// client patch patchLibgHammermanLiveBattle then runs the native event AI
+// (startHammermanAttack -> LogicNpcAttack), which lands the boats (605) and fires
+// artillery (604) through the command manager; the battle streams them back in
+// 14102, where HammermanDefenceRecording captures them. GoHome settles the wave.
+//
+// REPLAY (rollback, Config/hammerman_replay_only.flag): the round-4 canned 24114.
 internal class StartHammerManAttackMessage : Message
 {
     internal byte[] data;
@@ -25,65 +37,82 @@ internal class StartHammerManAttackMessage : Message
     internal override void Process()
     {
         ClientAvatar avatar = Device.Player.Avatar;
-        // A partial LIVE recording can be pending if the previous defence never
-        // came home (client died mid-battle): flush it first. Finish is keyed
-        // to the stage the recording was armed for, so it must run before
-        // SettleIfArmed advances that stage. After a completed battle this is
-        // a no-op (GoHome already finished the recording).
+        // A partial recording can be pending if the previous defence never came
+        // home (client died mid-battle): flush it first. Finish is keyed to the
+        // stage the recording was armed for, so it must run before SettleIfArmed
+        // advances that stage. After a completed battle this is a no-op.
         HammermanDefenceRecording.Finish(Device);
-        // A defence can still be armed if the previous battle never came home
-        // (client died mid-battle): settle it before arming the next one.
+        // A defence can still be armed if the previous battle never came home:
+        // settle it before arming the next one.
         HammermanDefence.SettleIfArmed(avatar);
 
         long playerId = avatar.UserID;
-        Logger.Write($"StartHammerManAttack: player {playerId}, stage {avatar.HammermanStage}");
+        int stage = avatar.HammermanStage;
+        Logger.Write($"StartHammerManAttack: player {playerId}, stage {stage}");
 
-        // What the client's own Defend panel will show for this wave. It is built
-        // client-side from csv/events.csv + csv/characters.csv and is not the
-        // battle that follows, so logging it is the only way to compare the two.
-        HammermanArmyPredictor.LogFleet(avatar.HammermanStage, playerId);
+        // The fleet the client's own Defend panel shows for this wave (same
+        // LogicHammermanAttackHelper math the live AI uses).
+        HammermanArmyPredictor.LogFleet(stage, playerId);
 
-        // Arm BEFORE anything the client could battle against, so the wave the
-        // settle consumes is exactly the wave armed here (stage is untouched
-        // by Arm; SettleIfArmed above already handled the previous one).
-        HammermanDefence.Arm(avatar);
-
-        // DEFAULT (device-proven, round 4): answer the press with the 24114
-        // replay, preempting the client's native defence before it can run.
-        // The native path aborts on the test device during the battle load —
-        // rounds 3b and 5 crashed identically (SIGABRT in GLThread via
-        // libhoudini, zero commands streamed) — so live capture is OPT-IN.
-        if (!HammermanDefenceRecording.LiveCaptureEnabled())
+        if (HammermanDefenceRecording.ReplayOnlyEnabled())
         {
-            if (!HammermanEventManager.ReplayConfigExists())
-            {
-                Logger.WriteDebug($"StartHammerManAttack: missing {HammermanEventManager.ReplayConfigPath}");
-                new HomeBattleReplayFailedMessage(Device) { Reason = 0 }.Send();
-                return;
-            }
-            new HomeBattleReplayDataMessage(Device)
-            {
-                TargetPlayerId = playerId,
-                IsHammermanDefence = true
-            }.Send();
+            AnswerWithReplay(avatar, playerId);
             return;
         }
 
-        // OPT-IN live capture (Config/hammerman_live_capture.flag): send
-        // nothing. The client fights the native defence itself (game-mode
-        // state 2) and streams every AI command back in 14102 turn batches —
-        // ExecuteCommandsMessage records them and GoHomeMessage finishes the
-        // recording, which the NEXT 24114 for this stage serves as the replay.
-        // WARNING: this is the path that aborts on the test device; expect the
-        // GLThread SIGABRT until the crash is root-caused.
+        HammermanArmyPredictor.Fleet fleet = HammermanArmyPredictor.ComputeFleet(stage);
+        if (fleet == null || fleet.BoatCount < 1)
+        {
+            Logger.Write($"StartHammerManAttack: no Hammerman fleet for stage {stage} — defence refused");
+            new HomeBattleReplayFailedMessage(Device) { Reason = 0 }.Send();
+            return;
+        }
+
+        // The client pays the Defend price inside startHammermanAttack
+        // (payForAttack(owner, true)); take the same here so the next 24101
+        // agrees with the device wallet.
+        HammermanDefence.ChargeDefendPrice(avatar);
+        // Arm BEFORE the battle exists, so the settle consumes exactly this wave.
+        HammermanDefence.Arm(avatar);
+
+        // This battle is neither a PvP, an npc raid, a coop raid nor an outpost
+        // capture: clear every marker those settles (GoHome, EndCombat 603) key on.
+        Device.PendingBattleTargetId = 0L;
         Device.PendingBattleIsNpc = false;
+        Device.PendingBattleNpcKind = 0;
+        Device.PendingBattleNpcName = null;
         Device.PendingBattleIsCoop = false;
         Device.PendingCoopBaseId = 0;
         Device.PendingNpcBuildingCount = 0;
         Device.PendingCoopReplayId = 0;
         Device.PendingReplayCommands = null;
-        HammermanDefenceRecording.Begin(Device, avatar.HammermanStage);
-        Logger.Write($"StartHammerManAttack: LIVE defence for player {playerId}, stage {avatar.HammermanStage} — " +
-            "no 24114; the native defend's commands are recorded and become this stage's replay");
+        Device.PendingOutpostLevelId = 0;
+        Device.PendingOutpostNpcName = null;
+        Device.PendingOutpostLevelFile = null;
+        Device.PendingOutpostRes = 0;
+        Device.PendingOutpostProduction = 0;
+
+        HammermanDefenceRecording.Begin(Device, stage);
+        new HammermanDefendHomeDataMessage(Device) { Fleet = fleet }.Send();
+        Logger.Write($"StartHammerManAttack: LIVE defence for player {playerId}, stage {stage} — 24107 sent, " +
+            $"{fleet.BoatCount} boats; the device runs Hammerman's AI and streams its commands");
+    }
+
+    // Round-4 rollback: the canned 24114 replay of the wave.
+    private void AnswerWithReplay(ClientAvatar avatar, long playerId)
+    {
+        if (!HammermanEventManager.ReplayConfigExists())
+        {
+            Logger.WriteDebug($"StartHammerManAttack: missing {HammermanEventManager.ReplayConfigPath}");
+            new HomeBattleReplayFailedMessage(Device) { Reason = 0 }.Send();
+            return;
+        }
+        HammermanDefence.Arm(avatar);
+        new HomeBattleReplayDataMessage(Device)
+        {
+            TargetPlayerId = playerId,
+            IsHammermanDefence = true
+        }.Send();
+        Logger.Write($"StartHammerManAttack: REPLAY rollback for player {playerId} (Config/hammerman_replay_only.flag)");
     }
 }

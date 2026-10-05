@@ -70,7 +70,14 @@ internal class OwnHomeDataMessage : Message
 
 	private int GetClientUnixTime()
 	{
-		if (Device.Player.Avatar.UserID == HammermanTestPlayerId)
+		return ClientUnixTimeFor(Device.Player.Avatar.UserID);
+	}
+
+	// The level start time a loaded level runs on. Shared with the live Hammerman
+	// defence (24107), whose battle level must keep the same Monday clock.
+	internal static int ClientUnixTimeFor(long userId)
+	{
+		if (userId == HammermanTestPlayerId)
 		{
 			return HammermanTestUnixTime;
 		}
