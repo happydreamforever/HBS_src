@@ -32,6 +32,17 @@ internal static class NpcTileLoot
 {
 	internal const int BundleResources = 5;
 
+	// The map node's battle-roll seed (LogicMapNode+0x58, ctor default -1):
+	// PlayerMapState.EncodeNode writes this into the node wire, and the
+	// client's three battle-time chance rolls seed from it — artifact piece
+	// nodeSeed + npcGid%1e6, prototype part nodeSeed + npcGid%1e6 + 0x5ffc,
+	// intel nodeSeed alone (getRandomArtifactPiece 0x3085e4 / getRandomProtoPiece
+	// 0x3087e8 / shouldDropIntel 0x3089f0). A fixed value keeps every tile's
+	// drops deterministic, which is what lets NpcChanceLoot replay them exactly;
+	// -1 would switch the client to the battle level's own random stream
+	// (LogicLevel+0xd4, ctor seed 112) instead.
+	internal const int NodeRollSeed = 0;
+
 	// Encode() runs on every OwnHomeData and iterates every explored node;
 	// the loot depends only on the CSVs, so compute each tile once.
 	private static readonly ConcurrentDictionary<long, int[]> Cache = new ConcurrentDictionary<long, int[]>();

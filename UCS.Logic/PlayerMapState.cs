@@ -352,7 +352,10 @@ internal sealed class PlayerMapState
 		list.AddBool(false);
 		list.AddInt(0);
 		list.AddInt(regionIndex);
-		list.AddInt(0);
+		// -> LogicMapNode+0x58, the battle-roll seed (LogicMapNode::decode
+		// 0x2eea8a reads it right before the note string). The client's
+		// artifact/proto/intel chance rolls seed from it — see NpcTileLoot.
+		list.AddInt(NpcTileLoot.NodeRollSeed);
 		list.AddString(null);
 		list.AddInt(0);
 	}

@@ -58,11 +58,11 @@ internal class GoHomeMessage : Message
 	//  1. the tile's loot bundle (NpcTileLoot) — the exact "Victory Reward:"
 	//     numbers EncodeNode stated on the map wire and setLootForAttacker
 	//     seeded the battle's loot pool from;
-	//  2. the "chance to get" drops (NpcChanceLoot) — artifact pieces rolled
-	//     with libg's per-building odds plus the npc row's guaranteed TH
-	//     pieces and the proto-part roll. The client rolls these on the
-	//     device and grants them to itself; without this mirror they vanish
-	//     at the 24101 that follows.
+	//  2. the "chance to get" drops (NpcChanceLoot) — an exact replay of the
+	//     client's seeded battle rolls (xorshift LogicRandom, seed = map-node
+	//     seed + the 24133 npc gid % 1e6): the very drops the player watched
+	//     fly in. The client grants them to itself; without this replay they
+	//     vanish at the 24101 that follows.
 	//
 	// Boss islands, outposts and mercenary camps resolve no plain npc_base
 	// bundle and settle through their own flows.
@@ -80,12 +80,14 @@ internal class GoHomeMessage : Message
 		}
 		long tile = Device.PendingBattleTargetId;
 		int buildingCount = Device.PendingNpcBuildingCount;
+		int npcGlobalId = Device.PendingBattleNpcGlobalId;
 		// Consume the markers first: the settle is single-shot even when the
 		// csv lookup below no-ops (the same fields AttackResultMessage clears
 		// on the dead 14116 path).
 		Device.PendingBattleTargetId = 0L;
 		Device.PendingBattleIsNpc = false;
 		Device.PendingNpcBuildingCount = 0;
+		Device.PendingBattleNpcGlobalId = 0;
 		Device.PlayerState = State.LOGGED;
 		if (!NpcTileLoot.TryResolve(tile, out Regions region, out int nodeIndex, out Npcs npc)
 			|| !string.Equals(region.Nodes[nodeIndex], "npc_base", StringComparison.Ordinal))
@@ -106,7 +108,7 @@ internal class GoHomeMessage : Message
 				$"{attacker.Resource_Resource1}/{attacker.Resource_Resource2}/{attacker.Resource_Resource3}/{attacker.Resource_Resource4} " +
 				"(caps applied; a full bar means the overflow was dropped)");
 		}
-		string chanceDrops = NpcChanceLoot.RollAndCredit(attacker, tile, buildingCount, npc, region, nodeIndex);
+		string chanceDrops = NpcChanceLoot.RollAndCredit(attacker, tile, buildingCount, npcGlobalId, npc, region, nodeIndex);
 		Logger.Write($"[GoHome] chance drops for tile {tile}: {chanceDrops}");
 		// The in-memory credit rides the 24101 above, but without a pp write
 		// the next login (or a restart) takes it back.

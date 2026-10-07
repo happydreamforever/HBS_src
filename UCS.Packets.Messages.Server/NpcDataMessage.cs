@@ -536,6 +536,14 @@ internal class NpcDataMessage : Message
 			{
 				Device.PendingNpcBuildingCount = 0;
 			}
+			// The chance-roll seed input: the client computes getInstanceID of
+			// THIS gid (num8 % 1e6) for its battle rolls — capture it after every
+			// override above so the settle replays the exact level that shipped.
+			Device.PendingBattleNpcGlobalId = num8;
+		}
+		else
+		{
+			Device.PendingBattleNpcGlobalId = 0;
 		}
 		Data.AddInt(num8);
 		Logger.WriteDebug($"最终的npc_global_id数值：{num8}");

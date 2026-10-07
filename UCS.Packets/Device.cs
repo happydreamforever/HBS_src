@@ -77,6 +77,14 @@ internal class Device
 	// device per destroyed building and never reports the outcome.
 	internal int    PendingNpcBuildingCount  = 0;
 
+	// The npc row gid (the 24133 tail's num8) the fight's level loaded with.
+	// The client seeds its battle-time chance rolls from getInstanceID of this
+	// row (gid % 1e6) plus the map node's seed — capturing num8 (it can deviate
+	// from the csv-resolved row: mercenary/empire overrides, LayoutOverride,
+	// the tile specials) lets GoHomeMessage's settle replay the device's exact
+	// drops instead of an independent roll (NpcChanceLoot).
+	internal int    PendingBattleNpcGlobalId = 0;
+
 	// NPC battle KIND, resolved from the npcs.csv row of the level 24133 served
 	// (mirrors the client's LogicNpcData flags the achievement reader keys on):
 	// 0 = plain npc/none, 1 = Hammerman Lt. boss base (level/bossfight/bossN,

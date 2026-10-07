@@ -14,36 +14,59 @@ namespace UCS.Logic;
 //   LogicHitpointComponent::loot                    0x3081a8  once per destroyed building
 //   LogicHitpointComponent::getRandomArtifactPiece  0x3085e4  chance + rarity walk
 //   LogicHitpointComponent::getRandomProtoPiece     0x3087e8  townhall path only
+//   LogicHitpointComponent::shouldDropIntel         0x3089f0  townhall path only
 //
-// The rolls happen ON THE DEVICE (the client's own csv + the node seed), so
-// the server can never reproduce the exact stream — but 30.125 also reports no
-// outcome, and the OwnHomeData that follows GoHome overwrites the client's
-// self-granted pieces with the server's counts. Unless the server credits its
-// own roll the drops the player watched fly in during the battle evaporate the
-// moment they come home. This class therefore rolls the SAME distribution
-// (same csv constants, same statue boost, same per-building odds) and credits
-// the result to the avatar's piece counters, which ride 24101 as the
-// 3000005..3000021 commodity pairs and persist in the pp save.
+// The rolls are SEEDED, not free-running: every loot() call constructs fresh
+// LogicRandoms (xorshift32 — ctor 0x3a3a38, setSeed 0x3a3a88, rand 0x3a3af2)
+// and seeds them with the attacked tile's map-node seed (LogicMapNode+0x58 —
+// NpcTileLoot.NodeRollSeed is what our EncodeNode writes) plus getInstanceID
+// of the level's npc row (gid % 1e6 — the num8 of the 24133 tail, captured on
+// the Device as PendingBattleNpcGlobalId):
 //
-// Odds (globals.csv, mirrored from libg +0x1ac/+0x1b0/+0x1b8):
-//   ARTIFACT_DROP_CHANCE_BUILDING  20 permille per regular building
-//   ARTIFACT_DROP_CHANCE_TOWNHALL 250 permille once (the npc row's TH)
+//   artifact  seed = nodeSeed + npcGid%1e6            rand(1000) vs chance‰, then rand(Σweights)
+//   proto     seed = nodeSeed + npcGid%1e6 + 0x5ffc   rand(1000) vs 80‰,    then rand(4)
+//   intel     seed = nodeSeed                         rand(100)  vs 25%     (not credited, below)
+//
+// The seed is battle-wide, so every building draws identically — a tile's
+// drops are frozen, and this class REPLAYS them exactly: what the player
+// watched fly in during the battle is what the avatar keeps. (30.125 reports
+// no outcome, and the OwnHomeData that follows GoHome overwrites the client's
+// self-granted pieces with these counts; without the replay the watched drops
+// would be replaced by something else.)
+//
+// Odds (globals.csv, mirrored from libg +0x1ac/+0x1b0/+0x1b8), each raised by
+// the statue boost (base + boost*base/100, slot 30000010 "BoostArtifactDrop"):
+//   ARTIFACT_DROP_CHANCE_BUILDING   20 permille per regular building
+//   ARTIFACT_DROP_CHANCE_TOWNHALL  250 permille once (the npc row's TH)
 //   PROTO_PART_DROP_CHANCE_TOWNHALL 80 permille once, then rand(4) over parts
 // plus the guaranteed TH piece counts on the npc row (npcs.csv
 // Common/Rare/EpicArtifactPiecesFromTownHall — set on the boss-fight rows).
+//
+// Deliberately not replayed (the server has no counterpart to credit):
+//   intel (25% + 10%/held, seeded with the node seed alone — ClientAvatar has
+//   no intel counter and 24352 is a stub), the TH extra-VP roll, the epic
+//   stage bonus (level[+0x110] — plain npc_base levels carry 0) and the
+//   first-piece pity (needs getArtifactTutorial()'s mission id, a no-op once
+//   the artifact tutorial is completed).
 internal static class NpcChanceLoot
 {
 	// artifact_bonuses.csv row 10 ("BoostArtifactDrop") — the statue category
 	// the client multiplies both artifact chances with (base + boost*base/100).
 	private const int BoostArtifactDropSlotId = 30000010;
 
+	// The proto roll's seed offset (getRandomProtoPiece 0x308838:
+	// add r0, nodeSeed; movw r1, #0x5ffc; add r1, r0) — keeps its stream
+	// decorrelated from the artifact roll seeded with nodeSeed + instanceId.
+	private const int ProtoSeedOffset = 0x5ffc;
+
 	private static readonly Dictionary<int, List<(string Piece, int Weight)>> RarityTables = new();
 
-	// Rolls and credits the chance drops for one settled raid. buildingCount
+	// Replays and credits the chance drops for one settled raid. buildingCount
 	// is what NpcDataMessage actually served for the fight (captured on the
-	// Device), town hall included; the roll assumes the base fell, the same
-	// full-grant stance the resource bundle takes (no outcome on the wire).
-	internal static string RollAndCredit(ClientAvatar avatar, long tile, int buildingCount, Npcs npc, Regions region, int nodeIndex)
+	// Device), town hall included; npcGlobalId is the tail's num8 of that
+	// serve. The roll assumes the base fell, the same full-grant stance the
+	// resource bundle takes (no outcome on the wire).
+	internal static string RollAndCredit(ClientAvatar avatar, long tile, int buildingCount, int npcGlobalId, Npcs npc, Regions region, int nodeIndex)
 	{
 		int artifactType = 1;
 		if (region?.ArtifactType != null && nodeIndex >= 0 && nodeIndex < region.ArtifactType.Length)
@@ -54,22 +77,30 @@ internal static class NpcChanceLoot
 		int chanceRegular = Boosted(GlobalInt("ARTIFACT_DROP_CHANCE_BUILDING"), boost);
 		int chanceTownhall = Boosted(GlobalInt("ARTIFACT_DROP_CHANCE_TOWNHALL"), boost);
 		List<(string Piece, int Weight)> rarities = RarityTable(artifactType);
-		// Per-settle Random: System.Random is not thread-safe, and one roll per
-		// settle keeps contention impossible.
-		Random rng = new Random();
+		int totalWeight = 0;
+		foreach ((string _, int weight) in rarities)
+		{
+			totalWeight += weight;
+		}
+		// getInstanceID of the level's npc row — half of every roll's seed.
+		int instanceId = npcGlobalId % 1000000;
 
 		List<string> granted = new List<string>();
+		// One fresh LogicRandom per loot() call, exactly like the device; since
+		// the seed is battle-wide every regular building draws identically.
 		int regularBuildings = Math.Max(0, buildingCount - 1);
 		for (int i = 0; i < regularBuildings; i++)
 		{
-			if (rng.Next(1000) < chanceRegular)
+			LogicRandom rng = new LogicRandom(NpcTileLoot.NodeRollSeed + instanceId);
+			if (rng.Rand(1000) < chanceRegular)
 			{
-				granted.Add(RollRarity(rng, rarities));
+				granted.Add(RollRarity(rng, totalWeight, rarities));
 			}
 		}
-		if (rng.Next(1000) < chanceTownhall)
+		LogicRandom thRng = new LogicRandom(NpcTileLoot.NodeRollSeed + instanceId);
+		if (thRng.Rand(1000) < chanceTownhall)
 		{
-			granted.Add(RollRarity(rng, rarities));
+			granted.Add(RollRarity(thRng, totalWeight, rarities));
 		}
 		// Guaranteed TH pieces come straight from the npc row (client: the
 		// npcData +0xb8/+0xbc/+0xc0 counters added when the TH falls).
@@ -95,15 +126,17 @@ internal static class NpcChanceLoot
 		{
 			granted.Add(RarityName(artifactType, 2));
 		}
-		// Prototype part: townhall roll, then rand(4) over ProtoPart1..4.
-		if (rng.Next(1000) < GlobalInt("PROTO_PART_DROP_CHANCE_TOWNHALL"))
+		// Prototype part: townhall roll on its own +0x5ffc-offset stream, then
+		// rand(4) over ProtoPart1..4 (client: protoResources[rand(4)]).
+		LogicRandom protoRng = new LogicRandom(NpcTileLoot.NodeRollSeed + instanceId + ProtoSeedOffset);
+		if (protoRng.Rand(1000) < GlobalInt("PROTO_PART_DROP_CHANCE_TOWNHALL"))
 		{
-			granted.Add("ProtoPart" + (rng.Next(4) + 1));
+			granted.Add("ProtoPart" + (protoRng.Rand(4) + 1));
 		}
 
 		if (granted.Count == 0)
 		{
-			return "no chance drop (rolled " + regularBuildings + " regular@" + chanceRegular + "permille + TH@" + chanceTownhall + ")";
+			return "no chance drop (replayed " + regularBuildings + " regular@" + chanceRegular + "permille + TH@" + chanceTownhall + ")";
 		}
 		var counts = new Dictionary<string, int>();
 		foreach (string piece in granted)
@@ -122,18 +155,45 @@ internal static class NpcChanceLoot
 		return string.Join(", ", parts);
 	}
 
-	private static string RollRarity(Random rng, List<(string Piece, int Weight)> rarities)
+	// libg's LogicRandom: one int of state. rand(b): b < 1 -> 0 (no advance),
+	// otherwise advance xorshift32 (0 -> -1; x^=x<<13; x^=x>>17 ARITHMETIC;
+	// x^=x<<5) and return |x| % b. C# int >> is arithmetic like ARM's asr, and
+	// unchecked << wraps like the 32-bit eor; the branchless abs wraps
+	// int.MinValue exactly like the ARM rsbs.
+	private struct LogicRandom
 	{
-		int total = 0;
-		foreach (var r in rarities)
+		private int _x;
+
+		internal LogicRandom(int seed)
 		{
-			total += r.Weight;
+			_x = seed;
 		}
-		if (total <= 0 || rarities.Count == 0)
+
+		internal int Rand(int b)
+		{
+			if (b < 1)
+			{
+				return 0;
+			}
+			int x = _x == 0 ? -1 : _x;
+			x ^= x << 13;
+			x ^= x >> 17;
+			x ^= x << 5;
+			_x = x;
+			int sign = x >> 31;
+			return ((x ^ sign) - sign) % b;
+		}
+	}
+
+	private static string RollRarity(LogicRandom rng, int totalWeight, List<(string Piece, int Weight)> rarities)
+	{
+		if (totalWeight <= 0 || rarities.Count == 0)
 		{
 			return "CommonPiece";
 		}
-		int pick = rng.Next(total);
+		// Client walk (0x308718): pick = rand(total) on the SAME stream that
+		// drew the gate, rows in csv order, row i wins when pick < cumsum(i).
+		int pick = rng.Rand(totalWeight);
 		foreach (var r in rarities)
 		{
 			pick -= r.Weight;
