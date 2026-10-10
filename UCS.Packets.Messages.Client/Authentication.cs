@@ -217,10 +217,6 @@ internal class Authentication : Message
 			// ("Resource Production +4%"), plus the totals the client applies
 			// (libg.so law — see ArtifactEffectLog).
 			ArtifactEffectLog.Log(Device.Player.homeBaseManager, Device.Player.Avatar, "login");
-			// TEMPORARY (try_12): push a different resource three times per minute
-			// for five minutes after login, to watch the instant grant land on the
-			// device (kkk/admin only — see ResourceGrantTest).
-			ResourceGrantTest.Start(Device);
 			new AllianceStreamMessage(Device).Send();
 			new MegabaseEventInfoMessage(Device).Send();
 			new IntelMessage(Device)
