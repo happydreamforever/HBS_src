@@ -71,9 +71,6 @@ internal class BuyBuildingCommand : Command
 		int[] array = new int[4] { 1000001, 1000002, 1000003, 1000004 };
 		if (BuildingID == 1000011)
 		{
-			// Empty on purpose: the client's fresh component has no seeds and
-			// appends them at its first 522 (initializeRandomIfNeeded), which
-			// CreateArtifactCommand mirrors with the same clock.
 			jObject.Add("artifact_prod", new JObject());
 		}
 		if (BuildingID == 1000066)
@@ -113,14 +110,6 @@ internal class BuyBuildingCommand : Command
 			{
 				if (jArray2[j].Value<int>("data") == 1000011)
 				{
-					// executeBuild (@0x2ac4d2) -> artifactPlaced -> artifactRemoved(true)
-					// -> iterateRandoms: placing the statue steps its type's seed and
-					// bumps its anti-duplicate counter on the device.
-					string stepped = SculptorRandom.IterateOnRemoval(jArray2[j]["artifact_prod"] as JObject);
-					if (stepped != null)
-					{
-						Logger.Write($"[Sculptor] statue placed: {stepped}");
-					}
 					jObject.Add("artifact", new JObject
 					{
 						{
@@ -137,7 +126,6 @@ internal class BuyBuildingCommand : Command
 					jArray2[j]["artifact_prod"]["b"] = 0;
 					((JObject)jArray2[j]["artifact_prod"]).Remove("t");
 					((JObject)jArray2[j]["artifact_prod"]).Remove("id");
-					Device.SculptorTimerEndSubtick = -1;
 				}
 			}
 		}

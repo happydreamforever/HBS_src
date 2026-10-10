@@ -76,16 +76,6 @@ internal class Device
 	internal int PendingHammermanLastTick;
 	internal System.Collections.Generic.List<Newtonsoft.Json.Linq.JObject> PendingHammermanActions;
 
-	// Sculptor session clock (SculptorRandom). Every 24101 reloads the client's
-	// level: its subtick counter restarts at 0 and its startTime is the unix
-	// time sent in that 24101. HomeClientUnixTime = that sent time (seeds a
-	// sculptor that has no saved r-keys); SculptorTimerEndSubtick = the
-	// production timer's end in the current level's subticks (60 per second),
-	// so 523's speed-up cost uses the client's exact remaining seconds.
-	// -1 = no production timer known.
-	internal int    HomeClientUnixTime       = 0;
-	internal int    SculptorTimerEndSubtick  = -1;
-
 	// Clears the battle-scoped pending state. Called whenever a new fight is armed
 	// so a target can never inherit the previous one's flags.
 	internal void ClearPendingBattle()

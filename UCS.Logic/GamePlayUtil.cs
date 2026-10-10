@@ -52,18 +52,6 @@ internal class GamePlayUtil
 		return Math.Max(1, getSpeedUpCost(remainingSeconds) * percentage / 100);
 	}
 
-	// LogicGamePlayUtil::getSpeedUpCostCreateArtifacts(remaining, buildTime) — libg
-	// 0x2fb236: tail-calls getSpeedUpCostWithMultiplier(remaining, buildTime,
-	// G[0x1f4]) with G[0x1f4] = DIAMOND_COST_MULTIPLIER_CREATE_ARTIFACTS, arguments
-	// passed positionally in the client's order (0 remaining -> free).
-	// LogicSpeedUpCreateArtifactCommand::execute 0x2b5584 prices 523 with it.
-	public static int getSpeedUpCostCreateArtifacts(int remaining_time, int build_time)
-	{
-		Globals multiplier = CSVManager.Tables.GetGlobalsWithName("DIAMOND_COST_MULTIPLIER_CREATE_ARTIFACTS");
-		int costMultiplier = multiplier?.NumberValue ?? 100;
-		return getSpeedUpCostWithMultiplier(remaining_time, build_time, costMultiplier);
-	}
-
 	public static int getSpeedUpCostWithMultiplier(int cost_multiplier, int max_time, int rest_time)
 	{
 		if (cost_multiplier == 0)
