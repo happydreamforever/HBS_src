@@ -84,17 +84,6 @@ internal class GoHomeMessage : Message
 		long tile = Device.PendingBattleTargetId;
 		int[] loot = NpcTileLoot.ForTile(tile);
 		int total = loot[1] + loot[2] + loot[3] + loot[4];
-		if (won)
-		{
-			// The won tile becomes a liberated island for the respawn window:
-			// the fresh OwnHomeData below must encode client node type 7 there,
-			// NOT a brand-new npc_base. The client re-invades the island on its
-			// own later (LogicLevel::updateMapSpawns), and once the window
-			// elapses the login blob serves the next generation base instead.
-			LiberatedTiles.MarkLiberated(attacker.UserID, (int)tile);
-			Logger.Write($"[Liberation] player {attacker.UserID} liberated npc tile {tile} " +
-				$"(window {LiberatedTiles.RespawnWindowSeconds}s); the fresh home blob encodes it liberated.");
-		}
 		if (won && total > 0)
 		{
 			NpcBaseGenerationManager.AdvanceGeneration(tile);

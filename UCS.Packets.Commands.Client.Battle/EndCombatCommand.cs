@@ -59,29 +59,22 @@ internal class EndCombatCommand : Command
 			case 3: Device.Player.Avatar.Resource_Resource4 += prod; break; // Iron
 		}
 
-		// Tell the client map to show this tile as the player's OWN outpost:
-		// node type 5 (HomeOutpost). PlayerActionMenu (libg ctor 0x252454) gives
-		// ONLY types 0 and 5 the "Go here" button (TID_GO_TO_BASE_BUTTON, arm at
-		// 0x2527f4/0x25282e); the old type 2 (PlayerOutpost) rendered an ENEMY
-		// outpost with Scout/Attack. Param_17 lands in node+0x44, the same slot
-		// the npc_outpost resource law uses, so it carries the producing
-		// resource (1=wood, 2=stone, 3=iron) instead of the -2 "find new
-		// opponent" marker (type 5 has no rematch arm at all).
+		// Tell the client map to show this tile as PlayerOutpost.
 		Device.SendServerCommand(new AddMapTileCommand(Device)
 		{
 			TileIndex    = levelId,
 			PlayerID     = playerId,
 			TileName     = npcName,
-			NodeType     = (int)MapNodeType.HomeOutpost,
-			Param_17     = Device.PendingOutpostRes,
+			NodeType     = (int)MapNodeType.PlayerOutpost,
+			Param_17     = -2,
 			Param_18     = -1,
 			TileLevel    = 1,
 			Param_22     = -1,
 			VictoryPoint = 0
 		});
 
-		Logger.Write($"[Outpost] Player {playerId} captured {npcName} (tile {levelId}) - map node type 5 " +
-		             $"(HomeOutpost, 'Go here'), res{Device.PendingOutpostRes}, +{prod}");
+		Logger.Write($"[Outpost] Player {playerId} captured {npcName} (tile {levelId}), +" +
+		             $"{prod} res{Device.PendingOutpostRes}");
 
 		// Clear pending state.
 		Device.PendingOutpostLevelId    = 0;

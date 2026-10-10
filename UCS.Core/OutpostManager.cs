@@ -76,18 +76,6 @@ public static class OutpostManager
         return -1;
     }
 
-    // How many outposts this player currently owns. The map blob's outpost
-    // counter (client uses it for canConquerOutpost) must match ownership,
-    // not the value saved when the avatar was last written.
-    public static int CountByOwner(long ownerId)
-    {
-        int count = 0;
-        foreach (var prop in Outposts.Properties())
-            if (prop.Value.Value<long>("owner") == ownerId)
-                count++;
-        return count;
-    }
-
     // Returns the levelId matching both ownerId and a specific levelId (for multi-outpost).
     public static int FindByOwnerAndId(long ownerId, int levelId)
     {

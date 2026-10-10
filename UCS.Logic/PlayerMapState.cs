@@ -104,10 +104,6 @@ internal sealed class PlayerMapState
 
 	internal int MutationCounter;
 
-	// Whose map this is - drives the per-player liberated-tile window and the
-	// owned-outpost lookups in EncodeNode.
-	internal long PlayerId;
-
 	internal int PlayerFragmentCount;
 
 	internal int OutpostCount;
@@ -132,7 +128,6 @@ internal sealed class PlayerMapState
 	internal static PlayerMapState LoadOrCreate(JObject avatarJson, HomeBaseManager homeBaseManager, long playerId)
 	{
 		PlayerMapState playerMapState = new PlayerMapState();
-		playerMapState.PlayerId = playerId;
 		JObject jObject = avatarJson?["PlayerMap"] as JObject;
 		if (jObject != null)
 		{
@@ -289,9 +284,7 @@ internal sealed class PlayerMapState
 		list.AddBool(ExplorationInProgress);
 		list.AddInt(MutationCounter);
 		list.AddInt(PlayerFragmentCount);
-		// Live ownership beats the persisted counter: the client reads this for
-		// canConquerOutpost, and captures/releases happen outside the avatar save.
-		list.AddInt(PlayerId != 0 ? OutpostManager.CountByOwner(PlayerId) : OutpostCount);
+		list.AddInt(OutpostCount);
 		list.AddInt(DeepseaMissionTileIndex);
 		list.AddInt(DeepseaMissionIndex);
 		int encodedDeepseaEndTime = GetEncodedDeepseaEndTime(avatar);
@@ -644,64 +637,16 @@ internal sealed class PlayerMapState
 		}
 		list.AddInt(regionIndex);
 		list.AddInt(nodeIndex);
-		int tileIndex = (regionIndex << 8) | nodeIndex;
-		// A won npc_base stays LIBERATED (client node type 7) for the respawn
-		// window - the fresh OwnHomeData after a battle must not resurrect a
-		// live base on the tile the player just freed. Client law: the popup
-		// builder (PlayerActionMenu ctor 0x252454) arms "Find new opponent"
-		// only for type 1 (+0x44 == -2) and type 2 (+0x48 == -2), and
-		// LogicLevel::updateMapSpawns (0x2e5ead) re-invades liberated tiles on
-		// its own; the server just has to keep saying type 7 until the window
-		// ends, then serves the next generation (NpcBaseGenerationManager).
-		bool isNpcBase = string.Equals(nodeName, "npc_base", StringComparison.Ordinal);
-		bool isLiberated = false;
-		if (isNpcBase && PlayerId != 0)
-		{
-			long liberatedAt = LiberatedTiles.GetLiberatedAt(PlayerId, tileIndex);
-			if (liberatedAt > 0)
-			{
-				long age = TimeManager.getLocalTimeStamp() - liberatedAt;
-				if (age >= LiberatedTiles.RespawnWindowSeconds)
-				{
-					LiberatedTiles.Clear(PlayerId, tileIndex);
-					Logger.Write($"[Liberation] tile {tileIndex} of player {PlayerId}: respawn window elapsed " +
-						$"({age}s >= {LiberatedTiles.RespawnWindowSeconds}s) - encoding a live npc_base again.");
-				}
-				else
-				{
-					isLiberated = true;
-				}
-			}
-		}
-		// An npc_outpost this player has captured is THEIR resource base:
-		// client node type 5 (HomeOutpost) is the only form whose popup shows
-		// the "Go here" button (TID_GO_TO_BASE_BUTTON, ButtonType 2 arm at
-		// 0x2527f4, gate [fp+0x30] == 5). Type 2 (PlayerOutpost) would render
-		// an ENEMY outpost with Scout/Attack instead.
-		bool ownsOutpost = false;
-		int outpostRes = 0;
-		if (string.Equals(nodeName, "npc_outpost", StringComparison.Ordinal) && PlayerId != 0)
-		{
-			long owner = OutpostManager.GetOwner(tileIndex);
-			if (owner == PlayerId)
-			{
-				ownsOutpost = true;
-				string outpostName = OutpostManager.GetNpcName(tileIndex);
-				if (!string.IsNullOrEmpty(outpostName))
-				{
-					nodeName = outpostName;
-				}
-				outpostRes = OutpostManager.GetOutpostRes(tileIndex);
-			}
-		}
 		list.AddString(nodeName ?? string.Empty);
+		int tileIndex = (regionIndex << 8) | nodeIndex;
 		// The five bundle ints ARE the tile's loot: LogicMapNode::decode
 		// (0x2eea8a) reads them into the node's embedded LogicResourceBundle and
 		// LogicGameMode::setLootForAttacker (0x2f7164) uses that bundle as the
 		// battle's normal resource loot; bonus-drop icons use separate native rolls. Order
 		// is resources.csv row order: Diamonds, gold, wood, stone, iron. Only
 		// npc_base tiles carry loot; see NpcTileLoot.
-		int[] tileLoot = isNpcBase && !isLiberated ? NpcTileLoot.ForTile(tileIndex) : null;
+		bool isNpcBase = string.Equals(nodeName, "npc_base", StringComparison.Ordinal);
+		int[] tileLoot = isNpcBase ? NpcTileLoot.ForTile(tileIndex) : null;
 		for (int i = 0; i < ResourceBundleCount; i++)
 		{
 			list.AddInt(tileLoot != null && i < tileLoot.Length ? tileLoot[i] : 0);
@@ -711,27 +656,18 @@ internal sealed class PlayerMapState
 			Logger.WriteDebug($"[NpcTileLoot] tile {tileIndex} loot g/w/s/i = {NpcTileLoot.Describe(tileLoot)}.");
 		}
 		bool isDeepsea = string.Equals(nodeName, "deepsea", StringComparison.Ordinal);
-		MapNodeType nodeType = isLiberated
-			? MapNodeType.Liberated
-			: ownsOutpost
-				? MapNodeType.HomeOutpost
-				: isDeepsea && IsDeepseaTileExhausted(tileIndex)
-					? MapNodeType.Node0D
-					: MapNodeTypeFromName(nodeName);
+		MapNodeType nodeType = isDeepsea && IsDeepseaTileExhausted(tileIndex)
+			? MapNodeType.Node0D
+			: MapNodeTypeFromName(nodeName);
 		list.AddInt((int)nodeType);
-		// An owned outpost states its producing resource (1/2/3) in the subtype
-		// slot - the same node+0x44 law the npc_outpost resource subtype uses -
-		// because the name above is no longer "npc_outpost" once the owner's
-		// outpost name replaces it.
-		list.AddInt(ownsOutpost ? outpostRes : GetNodeSubtype(region, nodeIndex, nodeName));
+		list.AddInt(GetNodeSubtype(region, nodeIndex, nodeName));
 		list.AddBool(false);
 		list.AddInt(0);
 		list.AddInt(isDeepsea ? GetDeepseaCompletedMissionMask(tileIndex) : regionIndex);
 		// Native node+0x58 is the per-building bonus-roll seed. A constant zero
 		// repeated identical drops on every base. Keep the encounter's existing
 		// procedural seed stable across scouting/retries and change it on a win.
-		// A liberated tile has no encounter to roll for.
-		list.AddInt(isNpcBase && !isLiberated ? NpcBaseGenerationManager.SeedFor(tileIndex) : 0);
+		list.AddInt(isNpcBase ? NpcBaseGenerationManager.SeedFor(tileIndex) : 0);
 		list.AddString(null);
 		list.AddInt(0);
 	}
