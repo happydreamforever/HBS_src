@@ -25,9 +25,38 @@ internal sealed class PlayerMapState
 
 	private const int HammermanTestUnixTime = 1789387200;
 
-	private const string MapRoomBuildingName = "Map Room";
-
 	private const int ResourceBundleCount = 5;
+
+	// Dr. T tropical island: regions.csv Datas row 23 ("r23") has exactly one
+	// node, "unique_npc_drt" at node 0 — tile 23<<8|0 = 5888. The volcano
+	// island (region 33 node 1, tile 8449) is NOT converted: fixEvents would
+	// rewrite it to a placeholder because only the current event's tile is
+	// exempt, and with the tropical island current it must stay the type-8
+	// boss node it already works as.
+	private const int DrTRegionIndex = 23;
+
+	private const int DrTNodeIndex = 0;
+
+	private const string DrTNodeName = "unique_npc_drt";
+
+	private const string DrTTID = "TID_EVENT_1";
+
+	private const int DrTFirstStage = 1;
+
+	// Gearheart's War Factory island: regions.csv row 111 has exactly one
+	// node, "unique_npc_gearheart" at node 0 — tile 111<<8|0 = 28416. Unlike
+	// Dr. T this island is NOT converted to a type-3 event node: LogicPlayerMap::
+	// fixEventNode (0x2f37ea/0x2f37f8) bails on type 8/9 before touching the
+	// node, so the stock unique_npc node survives every map refresh without
+	// owning the single "current event" slot (17000004 stays DrTEventIndex).
+	// The stage travels in the node's own 0x54 field instead.
+	private const int GearheartRegionIndex = 111;
+
+	private const int GearheartNodeIndex = 0;
+
+	private const string GearheartNodeName = "unique_npc_gearheart";
+
+	private const int GearheartFirstStage = 1;
 
 	private static int[] _validRegionRowIndices;
 
@@ -242,7 +271,9 @@ internal sealed class PlayerMapState
 			}
 			for (int j = 0; j < region.Nodes.Length; j++)
 			{
-				EncodeNode(list, i, j, region, avatar?.UserID == HammermanTestPlayerId, avatar?.HammermanStage ?? HammermanEventProgress);
+				EncodeNode(list, i, j, region, avatar?.UserID == HammermanTestPlayerId, avatar?.HammermanStage ?? HammermanEventProgress,
+					avatar?.UserID == HammermanTestPlayerId, avatar?.DrTStage ?? DrTFirstStage,
+					avatar?.UserID == HammermanTestPlayerId, avatar?.GearheartStage ?? GearheartFirstStage);
 			}
 		}
 		if (bitPos > 0)
@@ -301,14 +332,18 @@ internal sealed class PlayerMapState
 			Logger.WriteDebug($"TryExploreRegion: FAIL - csvRow {csvRow} already explored");
 			return false;
 		}
-		int requiredMapRoomLevel = GetFirst(region.RequiredMapRoomLevel);
-		int mapRoomLevel = GetMapRoomLevel(homeBaseManager);
-		Logger.WriteDebug($"TryExploreRegion: mapRoomLevel={mapRoomLevel}, required={requiredMapRoomLevel}");
-		if (mapRoomLevel < requiredMapRoomLevel)
-		{
-			Logger.WriteDebug($"TryExploreRegion: FAIL - mapRoomLevel {mapRoomLevel} < required {requiredMapRoomLevel}");
-			return false;
-		}
+		// No server-side Map Room gate. The client already gates the explore on
+		// LogicPlayerMap::canExploreRegion (libg 0x2f22d8), which compares the
+		// region's RequiredMapRoomLevel against the map-room level in the avatar's
+		// building-level list, and that list is the wire list this server fills in
+		// ClientAvatar.encodeNecessaryBuildings (1000010 = Map Room, value lvl+1
+		// from the home, 1 when the home has none). A second gate here that scans
+		// the home layout instead can only disagree with it: when it does, the
+		// client has already lifted the cloud over the region (and offers its
+		// deep-sea site, e.g. tile 7170 = 28<<8|2) while the server rejects the
+		// command, so every later dive in that region fails "not an explored
+		// deep-sea site". The client decides whether the explore button exists;
+		// the server keeps only the structural checks.
 		exploredRegions.Add(csvRow);
 		exploredRegions.Sort();
 		ExploringRegionIndex = -1;
@@ -575,7 +610,8 @@ internal sealed class PlayerMapState
 		}
 	}
 
-	private void EncodeNode(List<byte> list, int regionIndex, int nodeIndex, Regions region, bool activateHammerman, int hammermanStage)
+	private void EncodeNode(List<byte> list, int regionIndex, int nodeIndex, Regions region, bool activateHammerman, int hammermanStage,
+		bool activateDrTEvent, int drtStage, bool activateGearheart, int gearheartStage)
 	{
 		string nodeName = region?.Nodes?[nodeIndex] ?? string.Empty;
 		if (activateHammerman && regionIndex == HammermanRegionIndex && nodeIndex == HammermanNodeIndex &&
@@ -585,15 +621,40 @@ internal sealed class PlayerMapState
 			Logger.Write($"Hammerman Strikes Back: encoded active fleet map node 14 at region 0, node 5, stage {hammermanStage}.");
 			return;
 		}
-
+		if (activateDrTEvent && regionIndex == DrTRegionIndex && nodeIndex == DrTNodeIndex &&
+			string.Equals(nodeName, DrTNodeName, StringComparison.Ordinal))
+		{
+			EncodeActiveDrTEventNode(list, regionIndex, nodeIndex, drtStage);
+			Logger.Write($"Dr. T: encoded active stage map node 3 at region {regionIndex}, node {nodeIndex}, stage {drtStage}.");
+			return;
+		}
+		if (activateGearheart && regionIndex == GearheartRegionIndex && nodeIndex == GearheartNodeIndex &&
+			string.Equals(nodeName, GearheartNodeName, StringComparison.Ordinal))
+		{
+			EncodeActiveGearheartNode(list, regionIndex, nodeIndex, gearheartStage);
+			Logger.Write($"Gearheart: encoded War Factory map node 8 at region {regionIndex}, node {nodeIndex}, stage {gearheartStage}.");
+			return;
+		}
 		list.AddInt(regionIndex);
 		list.AddInt(nodeIndex);
 		list.AddString(nodeName ?? string.Empty);
-		for (int i = 0; i < 5; i++)
-		{
-			list.AddInt(0);
-		}
 		int tileIndex = (regionIndex << 8) | nodeIndex;
+		// The five bundle ints ARE the tile's loot: LogicMapNode::decode
+		// (0x2eea8a) reads them into the node's embedded LogicResourceBundle and
+		// LogicGameMode::setLootForAttacker (0x2f7164) uses that bundle as the
+		// battle's available loot — the pool "Chance to get" draws from. Order
+		// is resources.csv row order: Diamonds, gold, wood, stone, iron. Only
+		// npc_base tiles carry loot; see NpcTileLoot.
+		bool isNpcBase = string.Equals(nodeName, "npc_base", StringComparison.Ordinal);
+		int[] tileLoot = isNpcBase ? NpcTileLoot.ForTile(tileIndex) : null;
+		for (int i = 0; i < ResourceBundleCount; i++)
+		{
+			list.AddInt(tileLoot != null && i < tileLoot.Length ? tileLoot[i] : 0);
+		}
+		if (tileLoot != null && tileLoot[1] + tileLoot[2] + tileLoot[3] + tileLoot[4] > 0)
+		{
+			Logger.WriteDebug($"[NpcTileLoot] tile {tileIndex} loot g/w/s/i = {NpcTileLoot.Describe(tileLoot)}.");
+		}
 		bool isDeepsea = string.Equals(nodeName, "deepsea", StringComparison.Ordinal);
 		MapNodeType nodeType = isDeepsea && IsDeepseaTileExhausted(tileIndex)
 			? MapNodeType.Node0D
@@ -632,7 +693,7 @@ internal sealed class PlayerMapState
 			list.AddInt(0);
 		}
 		list.AddInt((int)MapNodeType.Node0E);
-		list.AddInt(HammermanNodeIndex);
+		list.AddInt(hammermanStage); // native defence-node subtype is the stage
 		list.AddBool(false);
 		list.AddInt(-1);
 		list.AddInt(hammermanStage);
@@ -641,8 +702,101 @@ internal sealed class PlayerMapState
 		list.AddInt(HammermanTestUnixTime);
 	}
 
+	// Mirrors LogicEventManager::spawnEventNpc's addElement for an attack-event
+	// stage node (libg 0x2d7a80): node type 3, subtype -(stage+3), name = the
+	// event TID. The client rebuilds everything stage-related from that
+	// subtype, which LogicEventManager::getProgress reads back as
+	// abs(subtype)-3 = stage:
+	//   * PlayerMapItem::updateLevel (0x257814) type 3 ->
+	//     LogicPlayerMap::getNpcExpLevel (0x2f13fc) event branch ->
+	//     getClosestNpcWithDefenseValue(getDefenseValue(...))->getExpLevel(),
+	//     so the map badge shows from the FIRST view (a type-8 unique_npc node
+	//     instead shows the dummy row's ExpLevel 0 and keeps the badge hidden
+	//     until the first post-battle updateNodeLevel rewrites node+0x54);
+	//   * PlayerMapItem::setName (0x256490) type 3 -> StringTable::getString
+	//     ("TID_EVENT_1" -> "Dr. T Stage <number>");
+	//   * LogicGameMode::loadNpcAttackState (0x2f61f8) with subtype <= -3 ->
+	//     handleEventLevel(stage) (0x2f63b4) -> generateDrTerrorLevel, which
+	//     scales the dummy island NpcDataMessage loads by the stage.
+	// The client keeps such a node only while commodity 17000004 names the
+	// matching event row: LogicPlayerMap::fixEvents (0x2f36ac) skips the
+	// current event's row and every row sharing its tile, and rewrites every
+	// other event row's node to a placeholder — ClientAvatar.Encode therefore
+	// states DrTEventIndex there.
+	private static void EncodeActiveDrTEventNode(List<byte> list, int regionIndex, int nodeIndex, int drtStage)
+	{
+		list.AddInt(regionIndex);
+		list.AddInt(nodeIndex);
+		list.AddString(DrTTID);
+		for (int i = 0; i < ResourceBundleCount; i++)
+		{
+			list.AddInt(0);
+		}
+		list.AddInt((int)MapNodeType.Npc);
+		list.AddInt(-3 - drtStage);
+		list.AddBool(false);
+		// Node field 0x54 is the number the in-battle header draws for an
+		// event-generated level (HUD::enterGame 0x2158ea). spawnEventNpc leaves
+		// it 0; the stage itself is the value the player expects to see next to
+		// "Dr. T Stage" from the first attack on.
+		list.AddInt(drtStage);
+		list.AddInt(regionIndex);
+		list.AddInt(0);
+		list.AddString(null);
+		list.AddInt(0);
+	}
+
+	// The War Factory keeps the stock unique_npc_gearheart encoding (type 8,
+	// boss-kind subtype 3 from GetNodeSubtype) and states the stage in the
+	// node's own 0x54 field:
+	//   * On the map, the patched PlayerMapItem::updateLevel (0x257814) reads
+	//     0x54 for type 8 (the TST mask drops bit 8, so type 8 leaves the
+	//     getNpcExpLevel branch) and draws the number as the level badge;
+	//   * In battle, HUD::enterGame (0x2158ea) draws the same field next to
+	//     the "War Factory" title.
+	// 0x54 is also what the client's own updateNodeLevel rewrites after each
+	// battle, so the next OwnHomeData simply re-states the server's value.
+	private static void EncodeActiveGearheartNode(List<byte> list, int regionIndex, int nodeIndex, int gearheartStage)
+	{
+		list.AddInt(regionIndex);
+		list.AddInt(nodeIndex);
+		list.AddString(GearheartNodeName);
+		for (int i = 0; i < ResourceBundleCount; i++)
+		{
+			list.AddInt(0);
+		}
+		list.AddInt((int)MapNodeType.UniqueNpc);
+		list.AddInt(GetNodeSubtype(null, nodeIndex, GearheartNodeName));
+		list.AddBool(false);
+		list.AddInt(gearheartStage);
+		list.AddInt(regionIndex);
+		list.AddInt(0);
+		list.AddString(null);
+		list.AddInt(0);
+	}
+
 	private static int GetNodeSubtype(Regions region, int nodeIndex, string nodeName)
 	{
+		// For unique_npc nodes the subtype is the boss kind, exactly what
+		// libg LogicRegionData::getNodeNpcTypeFromString (0x2d2d20) derives
+		// from the name suffix: hammerman=1, drt=2, gearheart=3.
+		if (nodeName != null && nodeName.StartsWith("unique_npc_", StringComparison.Ordinal))
+		{
+			if (nodeName.EndsWith("drt", StringComparison.Ordinal))
+			{
+				return 2;
+			}
+			if (nodeName.EndsWith("gearheart", StringComparison.Ordinal))
+			{
+				return 3;
+			}
+			if (nodeName.EndsWith("hammerman", StringComparison.Ordinal))
+			{
+				return 1;
+			}
+			return 0;
+		}
+
 		if (!string.Equals(nodeName, "npc_outpost", StringComparison.Ordinal))
 		{
 			return nodeIndex;
@@ -672,6 +826,16 @@ internal sealed class PlayerMapState
 
 	private static MapNodeType MapNodeTypeFromName(string nodeName)
 	{
+		// libg LogicRegionData::getNodeTypeFromString (0x2d2c44) types every
+		// name with the "unique_npc" prefix as 8 — the Dr. T / Hammerman /
+		// Gearheart boss bases. The old Node0B fallback sent 11 for them, a
+		// value the client's own parser can never produce (it aborts on
+		// unknown names), and the map screen crashed on it — region 23
+		// ("unique_npc_drt") is the first unique_npc a player explores.
+		if (nodeName != null && nodeName.StartsWith("unique_npc", StringComparison.Ordinal))
+		{
+			return MapNodeType.UniqueNpc;
+		}
 		return nodeName switch
 		{
 			"home" => MapNodeType.Home,
@@ -683,22 +847,12 @@ internal sealed class PlayerMapState
 			"home_outpost" => MapNodeType.HomeOutpost,
 			"treasure" => MapNodeType.Treasure,
 			"liberated" => MapNodeType.Liberated,
-			"boss_base" => MapNodeType.BossBase,
 			"treasure_empty" => MapNodeType.TreasureEmpty,
 			"deepsea" => MapNodeType.Deepsea,
 			"defence_event" => MapNodeType.DefenseEvent,
 			"megabase_event" => MapNodeType.MegabaseEvent,
 			_ => MapNodeType.Node0B,
 		};
-	}
-
-	private static int GetFirst(int[] array)
-	{
-		if (array == null || array.Length == 0)
-		{
-			return 0;
-		}
-		return array[0];
 	}
 
 	private static int NextMutationCounter(int currentValue)
@@ -708,24 +862,5 @@ internal sealed class PlayerMapState
 			return 0;
 		}
 		return currentValue + 1;
-	}
-
-	private static int GetMapRoomLevel(HomeBaseManager homeBaseManager)
-	{
-		if (homeBaseManager?.jsonObject?["buildings"] is not JArray jArray)
-		{
-			return 1;
-		}
-		Buildings buildingsWithName = CSVManager.Tables.GetBuildingsWithName(MapRoomBuildingName);
-		int globalID = buildingsWithName?.GetGlobalID() ?? -1;
-		for (int i = 0; i < jArray.Count; i++)
-		{
-			JObject jObject = jArray[i] as JObject;
-			if (jObject != null && jObject.Value<int>("data") == globalID)
-			{
-				return jObject.Value<int>("lvl") + 1;
-			}
-		}
-		return 1;
 	}
 }

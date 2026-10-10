@@ -11,6 +11,14 @@ using UCS.Packets.Messages.Server;
 
 namespace UCS.Packets.Messages.Client
 {
+    // COMPATIBILITY PATH ONLY: client 30.125 never sends this message. libg.so
+    // has no message type 14116 (LogicMagicMessageFactory::createMessageByType
+    // 0x2f3954 jumps 14101..14123 without it), AttackResultMessage's own
+    // getMessageType returns 14101 there, and its constructors have zero
+    // callers — the class is a vestige of an older protocol. The real
+    // battle-end settle (loot credit, state reset) lives in GoHomeMessage
+    // (14101), the one message the client's battle-end screen actually sends.
+    // This handler stays so a client that does report a result keeps working.
     internal class AttackResultMessage : Message
     {
         internal int Stars = 0;
@@ -44,6 +52,25 @@ namespace UCS.Packets.Messages.Client
                 return;
             }
 
+            // The client computes the looted amounts on the battle-end screen and
+            // reports them here. Credit them to the attacker BEFORE the
+            // OwnHomeDataMessage below re-sends the resource list — 24101 carries
+            // Avatar.Encode, the server-side resource state, so anything not
+            // credited here vanishes on the next refresh. Caps follow the storage
+            // capacities the avatar already carries (same rule as
+            // DeepseaMissionManager.AddResource); a cap of 0 means uncapped.
+            ClientAvatar attacker = Device.Player.Avatar;
+            int newGold = AddCapped(attacker.Resource_Resource1, LootGold, attacker.Cap_Resource1);
+            int newWood = AddCapped(attacker.Resource_Resource2, LootWood, attacker.Cap_Resource2);
+            int newStone = AddCapped(attacker.Resource_Resource3, LootStone, attacker.Cap_Resource3);
+            int newIron = AddCapped(attacker.Resource_Resource4, LootIron, attacker.Cap_Resource4);
+            attacker.Resource_Resource1 = newGold;
+            attacker.Resource_Resource2 = newWood;
+            attacker.Resource_Resource3 = newStone;
+            attacker.Resource_Resource4 = newIron;
+            Logger.Write($"[AttackResult] loot credited +{LootGold}/{LootWood}/{LootStone}/{LootIron} " +
+                $"-> {newGold}/{newWood}/{newStone}/{newIron}");
+
             long attackerId = Device.Player.Avatar.UserID;
             long defenderId = Device.PendingBattleTargetId;
             bool isNpc = Device.PendingBattleIsNpc;
@@ -67,6 +94,40 @@ namespace UCS.Packets.Messages.Client
             else
             {
                 NpcBaseGenerationManager.AdvanceGeneration(defenderId);
+                // Dr. T stage battles: PendingBattleTargetId is the island tile
+                // (5888 tropical / 8449 volcano). A win is the headquarters
+                // falling — three stars, the same convention the Hammerman
+                // defence settles on — and the next stage is what the
+                // OwnHomeData below re-states as the stage node's -(stage+3)
+                // subtype. A loss leaves the stage unchanged.
+                if (defenderId == ClientAvatar.DrTTropicalTile || defenderId == ClientAvatar.DrTVolcanoTile)
+                {
+                    ClientAvatar avatar = Device.Player.Avatar;
+                    int stage = avatar.DrTStage;
+                    if (Stars >= 3)
+                    {
+                        avatar.AdvanceDrTStage();
+                        VictoryPointManager.PersistAvatar(avatar);
+                    }
+                    Logger.Write($"[DrT] stage battle on tile {defenderId}: stars={Stars} destruction={DestructionPct}% " +
+                        $"cleared={(Stars >= 3 ? "yes" : "no")}, stage {stage} -> {avatar.DrTStage}.");
+                }
+                // The gear base (War Factory, tile 28416) is the same stage
+                // cycle with the same HQ-fallen convention. The next stage is
+                // what the OwnHomeData below re-states in the node's 0x54
+                // field (map badge + in-battle header).
+                else if (defenderId == ClientAvatar.GearheartTile)
+                {
+                    ClientAvatar avatar = Device.Player.Avatar;
+                    int stage = avatar.GearheartStage;
+                    if (Stars >= 3)
+                    {
+                        avatar.AdvanceGearheartStage();
+                        VictoryPointManager.PersistAvatar(avatar);
+                    }
+                    Logger.Write($"[Gearheart] stage battle on tile {defenderId}: stars={Stars} destruction={DestructionPct}% " +
+                        $"cleared={(Stars >= 3 ? "yes" : "no")}, stage {stage} -> {avatar.GearheartStage}.");
+                }
             }
 
             Device.ClearPendingBattle();
@@ -79,41 +140,28 @@ namespace UCS.Packets.Messages.Client
             Logger.Write($"[AttackResult] Attacker {attackerId} vs Defender {defenderId} npc={isNpc} stars={Stars} VP change={scoreChange} new VP={Device.Player.Avatar.m_vScore}");
         }
 
-        // Hammerman Strikes Back: the client just finished playing back the raid on
-        // the player's own base. PendingBattleTargetId is the player, so the normal
-        // branch would award VP to the attacker and immediately take it back from
-        // the "defender", and would write a self-attack entry into the defence log.
-        //
-        // 30.125 does not send this message for a defence -- it decides the
-        // victory/defeat screen locally and reports the fight only through the
-        // GoHomeMessage its battle-end screen sends. So the wave is normally
-        // settled by ClientAvatar.ResolvePendingHammermanDefence from
-        // GoHomeMessage (or, if that never arrives, on login / the next Defend
-        // press). This branch stays as the better path for any client that does
-        // report a result, because the stars are a real signal.
+        // 30.125 uses the marked GoHome extension for defence results. An old
+        // 14116 packet cannot settle this live session or enter self-attack loot.
         private void ProcessHammermanDefence()
         {
-            ClientAvatar avatar = Device.Player.Avatar;
-            int stage = avatar.HammermanStage;
-
-            // Fewer than three stars means the headquarters survived, which is a
-            // held wave (Hammerman only wins by destroying it).
-            avatar.HammermanPendingStage = stage;
-            avatar.HammermanPendingWins = Stars < 3;
-            bool cleared = avatar.ResolvePendingHammermanDefence();
-
-            Device.ClearPendingBattle();
+            HammermanLiveDefence.Finish(Device, 0, 2, 0);
             Device.PlayerState = State.LOGGED;
-
-            VictoryPointManager.PersistAvatar(avatar);
-
             new OwnHomeDataMessage(Device).Send();
-            new AvatarStreamMessage(Device).Send();
             new CanProceedMessage(Device).Send();
+        }
 
-            Logger.Write($"[AttackResult] Hammerman defence for player {avatar.UserID}: " +
-                $"stars={Stars} destruction={DestructionPct}% cleared={cleared} " +
-                $"wave {stage} -> {avatar.HammermanStage}");
+        private static int AddCapped(int current, int amount, int cap)
+        {
+            if (amount <= 0)
+            {
+                return current;
+            }
+            long total = (long)current + amount;
+            if (cap > 0 && total > cap)
+            {
+                total = cap;
+            }
+            return total > int.MaxValue ? int.MaxValue : (int)total;
         }
 
         private void AddAttackLogEntry(long defenderId, int scoreChange, bool isVictory)

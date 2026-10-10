@@ -18,6 +18,7 @@ internal class ExecuteCommandsMessage : Message
 	internal int Checksum;
 
 	internal int Seed;
+	internal bool BattleEnded;
 
 	internal byte[] Commands;
 
@@ -35,7 +36,7 @@ internal class ExecuteCommandsMessage : Message
 		SubTick = Reader.ReadInt32();
 		Checksum = Reader.ReadInt32();
 		Seed = Reader.ReadInt32();
-		Reader.ReadByte();
+		BattleEnded = Reader.ReadBoolean();
 		Count = Reader.ReadInt32();
 		LCommands = new List<Command>(Count);
 		Logger.WriteDebug($"Command Count: {Count}");
@@ -63,7 +64,14 @@ internal class ExecuteCommandsMessage : Message
 					Logger.Write($"{CommandFactory.Commands[num].Name.Split('.').Last()} '{num}' is handled");
 					if (Activator.CreateInstance(CommandFactory.Commands[num], reader, Device, num) is Command command)
 					{
+						long payloadStart = reader.BaseStream.Position;
 						command.Decode();
+						long payloadEnd = reader.BaseStream.Position;
+						if (Device.PendingBattleIsHammermanDefence)
+						{
+							reader.BaseStream.Position = payloadStart;
+							HammermanLiveDefence.Capture(Device, num, reader.ReadBytes((int)(payloadEnd - payloadStart)));
+						}
 						command.Process();
 						LCommands.Add(command);
 					}
@@ -71,13 +79,20 @@ internal class ExecuteCommandsMessage : Message
 				else
 				{
 					Logger.Write($"Command {num} has not been handled.");
+					// Commands have no length prefix. Continuing would interpret an
+					// unknown payload as the next command id and corrupt the turn.
+					break;
 				}
 			}
 		}
-		if (Count == 0 && Device.PlayerState == State.IN_BATTLE && SubTick % 60 != 0)
+		if (Device.PlayerState == State.IN_BATTLE &&
+			(Device.PendingBattleIsHammermanDefence ? BattleEnded : Count == 0 && SubTick % 60 != 0))
 		{
-			// Client signals battle end here; VP/shields/NPC regen are applied in
-			// AttackResultMessage (14116) which still needs PendingBattleTargetId.
+			// EndClientTurnMessage::encode writes sendEndTurn's boolean after
+			// the three header ints. Empty turns also occur during live combat;
+			// acknowledge Hammerman's actual end flush, including queued actions.
+			if (Device.PendingBattleIsHammermanDefence)
+				Logger.Write($"[Hammerman] LIVE end flush: tick {SubTick}, commands {Count}, actions {Device.PendingHammermanActionCount}");
 			new CanProceedMessage(Device).Send();
 		}
 	}
@@ -105,7 +120,7 @@ internal class ExecuteCommandsMessage : Message
 	private void RestateHammermanEvent()
 	{
 		ClientAvatar avatar = Device.Player?.Avatar;
-		if (avatar == null || avatar.UserID != ClientAvatar.HammermanTestPlayerId)
+		if (avatar == null || avatar.UserID != ClientAvatar.HammermanTestPlayerId || Device.PlayerState == State.IN_BATTLE)
 		{
 			return;
 		}

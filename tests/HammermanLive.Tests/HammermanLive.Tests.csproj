@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Newtonsoft.Json"><HintPath>../../Newtonsoft.Json.dll</HintPath></Reference>
+    <Compile Include="Program.cs" />
+    <Compile Include="Stubs.cs" />
+    <Compile Include="../../UCS.Logic.Manager/HammermanLiveDefence.cs" Link="HammermanLiveDefence.cs" />
+    <Compile Include="../../UCS.Helpers.Binary/Reader.cs" Link="Reader.cs" />
+    <Compile Include="../../UCS.Packets/Command.cs" Link="Command.cs" />
+    <Compile Include="../../UCS.Packets.Messages.Client/ExecuteCommandsMessage.cs" Link="ExecuteCommandsMessage.cs" />
+    <Compile Include="../../UCS.Packets.Commands.Client.Battle/DeployLandingShipCommand.cs" Link="DeployLandingShipCommand.cs" />
+    <Compile Include="../../UCS.Packets.Commands.Client.Battle/CastSpellCommand.cs" Link="CastSpellCommand.cs" />
+    <Compile Include="../../UCS.Packets.Messages.Client/GoHomeMessage.cs" Link="GoHomeMessage.cs" />
+    <Compile Include="../../UCS.Packets.Messages.Client/StartHammerManAttackMessage.cs" Link="StartHammerManAttackMessage.cs" />
+    <Compile Include="../../UCS.Packets.Messages.Server/HammermanDefendHomeDataMessage.cs" Link="HammermanDefendHomeDataMessage.cs" />
+  </ItemGroup>
+</Project>

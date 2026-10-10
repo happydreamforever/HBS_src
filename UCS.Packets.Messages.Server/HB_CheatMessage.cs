@@ -476,6 +476,7 @@ internal class HB_CheatMessage : Message
 
 				ClientAvatar hmAvatar = Device.Player.Avatar;
 				hmAvatar.HammermanStage = hmStage;
+				hmAvatar.HammermanEventCompleted = false;
 				hmAvatar.HammermanPendingStage = 0;
 				hmAvatar.HammermanPendingWins = false;
 				VictoryPointManager.PersistAvatar(hmAvatar);
@@ -486,6 +487,57 @@ internal class HB_CheatMessage : Message
 			else
 			{
 				Device.SendCommandFeedback("/hmstage <1-7>\n设置哈莫曼反击的波次，立即改变防御面板显示的舰队。");
+			}
+			break;
+		case "drtstage":
+		case "drt":
+			// The stage the client shows and scales the island to is the map
+			// node subtype -(stage+3) built from this value (plus every number
+			// the client derives from it), re-stated by the OwnHomeData below.
+			if (array.Length == 2 && int.TryParse(array[1], out int drtStage))
+			{
+				if (drtStage < ClientAvatar.DrTFirstStage || drtStage > ClientAvatar.DrTMaxStage)
+				{
+					Device.SendCommandFeedback($"阶段必须在 {ClientAvatar.DrTFirstStage} 到 {ClientAvatar.DrTMaxStage} 之间。");
+					break;
+				}
+
+				ClientAvatar drtAvatar = Device.Player.Avatar;
+				drtAvatar.DrTStage = drtStage;
+				VictoryPointManager.PersistAvatar(drtAvatar);
+				Logger.Write($"[DrT] cheat set stage {drtStage} for player {drtAvatar.UserID}.");
+				new OwnHomeDataMessage(Device).Send();
+				Device.SendCommandFeedback($"已将恐怖博士的阶段设为 {drtStage}（共 {ClientAvatar.DrTMaxStage} 阶）。");
+			}
+			else
+			{
+				Device.SendCommandFeedback("/drtstage <1-7>\n设置恐怖博士热带岛的阶段，立即改变地图节点的名称、等级徽章与进攻基地。");
+			}
+			break;
+		case "ghstage":
+		case "gh":
+		case "gearheart":
+			// Same as /drtstage for the War Factory: the stage the client
+			// shows is the node's 0x54 field, re-stated by the OwnHomeData
+			// below.
+			if (array.Length == 2 && int.TryParse(array[1], out int ghStage))
+			{
+				if (ghStage < ClientAvatar.GearheartFirstStage || ghStage > ClientAvatar.GearheartMaxStage)
+				{
+					Device.SendCommandFeedback($"阶段必须在 {ClientAvatar.GearheartFirstStage} 到 {ClientAvatar.GearheartMaxStage} 之间。");
+					break;
+				}
+
+				ClientAvatar ghAvatar = Device.Player.Avatar;
+				ghAvatar.GearheartStage = ghStage;
+				VictoryPointManager.PersistAvatar(ghAvatar);
+				Logger.Write($"[Gearheart] cheat set stage {ghStage} for player {ghAvatar.UserID}.");
+				new OwnHomeDataMessage(Device).Send();
+				Device.SendCommandFeedback($"已将战争工厂（吉尔哈特）的阶段设为 {ghStage}（共 {ClientAvatar.GearheartMaxStage} 阶）。");
+			}
+			else
+			{
+				Device.SendCommandFeedback("/ghstage <1-7>\n设置战争工厂（吉尔哈特）的阶段，立即改变地图节点的等级徽章与战斗标题。");
 			}
 			break;
 		case "cleartroops":
@@ -702,6 +754,34 @@ internal class HB_CheatMessage : Message
 				Device.SendCommandFeedback("/resource <资源类型> <数量>\n/res -> /resource\n示例：/res Diamonds 14000 \n效果：钻石数量设为14000个。");
 			}
 			break;
+		case "resadd":
+		{
+			if (Device.Player.Avatar.UserID != 100026L && !Device.Player.Avatar.IsAdmin)
+			{
+				Device.SendCommandFeedback("Only test player kkk or an administrator can use this command.");
+			}
+			else if (array.Length != 3 || !int.TryParse(array[2], out int resAmount))
+			{
+				Device.SendCommandFeedback("Usage: /resadd <Gold|Wood|Stone|Iron> <amount>\nExample: /resadd Wood 500");
+			}
+			else
+			{
+				int resGlobalId = DonateResourceAdminCommand.GlobalIdForName(array[1]);
+				if (resGlobalId == 0)
+				{
+					Device.SendCommandFeedback("Unknown resource \"" + array[1] + "\". Use Gold, Wood, Stone or Iron.");
+				}
+				else if (DonateResourceAdminCommand.GrantAndSend(Device, resGlobalId, resAmount, out int resBalance, out int resApplied, out string resError))
+				{
+					Device.SendCommandFeedback($"Added {resApplied} (asked {resAmount}). Server balance: {resBalance}.");
+				}
+				else
+				{
+					Device.SendCommandFeedback(resError);
+				}
+			}
+			break;
+		}
 		case "xp":
 		case "experience":
 			if (array.Length == 2 && Convert.ToInt32(array[1]) <= 80 && Convert.ToInt32(array[1]) >= 1)

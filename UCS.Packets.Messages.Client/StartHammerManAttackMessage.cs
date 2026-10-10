@@ -8,51 +8,36 @@ namespace UCS.Packets.Messages.Client;
 
 internal class StartHammerManAttackMessage : Message
 {
-    internal byte[] data;
-
-    internal string hexString;
-
-    public StartHammerManAttackMessage(Device device, Reader reader)
-        : base(device, reader)
-    {
-    }
-
-    internal override void Decode()
-    {
-    }
+    public StartHammerManAttackMessage(Device device, Reader reader) : base(device, reader) { }
 
     internal override void Process()
     {
-        if (!HammermanEventManager.ReplayConfigExists())
+        var avatar = Device.Player.Avatar;
+        if (Device.PendingBattleIsHammermanDefence || avatar.HammermanEventCompleted)
         {
-            Logger.WriteDebug($"StartHammerManAttack: missing {HammermanEventManager.ReplayConfigPath}");
+            Logger.Write("[Hammerman] Defend refused: battle already active or event complete.");
+            new HomeBattleReplayFailedMessage(Device) { Reason = 0 }.Send();
+            return;
+        }
+        var fleet = HammermanArmyPredictor.ComputeFleet(avatar.HammermanStage);
+        int cost = HammermanLiveDefence.DefendCost(avatar);
+        if (fleet == null || fleet.BoatCount < 1 || cost <= 0 || avatar.Resource_Resource1 < cost)
+        {
+            Logger.Write("[Hammerman] Defend refused: fleet unavailable or insufficient gold.");
             new HomeBattleReplayFailedMessage(Device) { Reason = 0 }.Send();
             return;
         }
 
-        long playerId = Device.Player.Avatar.UserID;
-
-        // Pressing Defend on wave N means the player has already played wave N-1,
-        // so settle that attempt first -- this is what actually advances the
-        // event. Doing it here (rather than waiting for a message the client
-        // never sends) means the replay below is already the next wave's.
-        if (Device.Player.Avatar.ResolvePendingHammermanDefence())
-        {
-            VictoryPointManager.PersistAvatar(Device.Player.Avatar);
-        }
-
-        Logger.WriteDebug($"StartHammerManAttack: preparing Hammerman wave {Device.Player.Avatar.HammermanStage} " +
-            $"replay against player {playerId}");
-
-        // What the client's own Defend panel will show for this wave. It is built
-        // client-side from csv/events.csv + csv/characters.csv and is not the replay
-        // below, so logging it is the only way to compare the two.
-        HammermanArmyPredictor.LogFleet(Device.Player.Avatar.HammermanStage, playerId);
-
-        new HomeBattleReplayDataMessage(Device)
-        {
-            TargetPlayerId = playerId,
-            IsHammermanDefence = true
-        }.Send();
+        HammermanArmyPredictor.LogFleet(avatar.HammermanStage, avatar.UserID);
+        HammermanLiveDefence.Begin(Device);
+        // Encode BEFORE charging: startHammermanAttack charges the snapshot on
+        // the device. Sending the already charged balance would charge twice.
+        var battle = new HammermanDefendHomeDataMessage(Device) { Fleet = fleet };
+        battle.Encode();
+        avatar.Resource_Resource1 -= cost;
+        VictoryPointManager.PersistAvatar(avatar);
+        battle.Send();
+        Logger.Write($"[Hammerman] LIVE defence 24107: player {avatar.UserID}, stage {avatar.HammermanStage}, " +
+            $"{fleet.BoatCount} boats, cost {cost}; waiting for 14102 actions and 14101 result.");
     }
 }

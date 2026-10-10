@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UCS.Core;
@@ -27,6 +28,42 @@ internal class ClientAvatar : Avatar
 	internal const int HammermanMaxStage = 7;
 
 	internal const int HammermanEventSeed = 522;
+
+	// Dr. T (the tropical-island stage event). The client resolves its whole
+	// event state from commodity 17000004: value 8 is this build's events.csv
+	// row "DR_T_0" (TID_EVENT_1, region 23 node 0, 7 stages, DummyNpc
+	// dummy_small_b); value 9 would be the volcano island "DR_T_Volcano_0"
+	// (region 33 node 1). While 8 is stated, LogicPlayerMap::fixEvents leaves
+	// the Dr. T stage node alone, the map badge is derived from the row's
+	// defense curve and handleEventLevel scales the attacked island by the
+	// stage — see PlayerMapState.EncodeActiveDrTEventNode.
+	internal const int DrTEventIndex = 8;
+
+	internal const int DrTFirstStage = 1;
+
+	// NumLevels of the DR_T event rows.
+	internal const int DrTMaxStage = 7;
+
+	// The two Dr. T islands' composite tiles (region << 8 | node) — the
+	// AttackTileMessage/NpcDataMessage LevelID each island attacks with.
+	internal const int DrTTropicalTile = 5888;
+
+	internal const int DrTVolcanoTile = 8449;
+
+	// Gearheart's War Factory (the "gear base", region 111 node 0 — regions.csv
+	// row 111 has exactly this one node). Unlike Dr. T it keeps the stock
+	// type-8 unique_npc encoding: fixEventNode leaves type-8 nodes alone on
+	// every refresh, so it never fights Dr. T for the single "current event"
+	// slot (17000004 stays DrTEventIndex). The stage travels in the node's own
+	// 0x54 field, which the patched client reads for type 8 — see
+	// PlayerMapState.EncodeActiveGearheartNode.
+	internal const int GearheartTile = 28416;
+
+	internal const int GearheartFirstStage = 1;
+
+	// The war factory is played as a 7-stage cycle here, matching the Dr. T
+	// and Hammerman events.
+	internal const int GearheartMaxStage = 7;
 
 	private const int CurrentEventCommodityGlobalId = 17000004;
 
@@ -202,24 +239,37 @@ internal class ClientAvatar : Avatar
 	internal int MegabaseCompletedStageCount;
 
 	// Current Hammerman Strikes Back wave (1..HammermanMaxStage). Persisted so a
-	// defended wave stays cleared across sessions; advanced by
-	// ResolvePendingHammermanDefence once the wave has actually been played.
+	// defended wave stays cleared across sessions; advanced only after a
+	// confirmed native live-battle result in HammermanLiveDefence.Finish.
 	internal int HammermanStage = HammermanEventProgress;
+	internal bool HammermanEventCompleted;
+	// Battle snapshots must describe Hammerman's event, rather than the Dr. T
+	// event selected for the combined test archipelago. Never persisted.
+	private bool hammermanBattleSnapshot;
 
 	// A defence the player has started but whose result the server has not
-	// settled yet (0 = nothing pending). 30.125 never reports the outcome of a
-	// Hammerman defence -- it builds the victory/defeat screen from its own
-	// battle log and sends no AttackResultMessage -- but the button on that
-	// screen does send GoHomeMessage, so the wave declared for the replay is
-	// armed here when the replay is sent and settled when the player leaves the
-	// result screen (UCS.Packets.Messages.Client/GoHomeMessage.cs), on the next
-	// login or on the next Defend press. Persisted, because the player usually
-	// closes the client right after the result screen.
+	// settled yet (0 = nothing pending). The patched 30.125 client appends its
+	// native battle-log outcome to GoHomeMessage. Login clears an interrupted
+	// battle without granting progress. Persisted to distinguish interruptions.
 	internal int HammermanPendingStage = 0;
 
-	// Whether the wave armed in HammermanPendingStage is one the player is
-	// expected to hold (see the "player_wins" flag in Config/hammerman_replay.json).
+	// Legacy save field; live battles never use a predeclared replay outcome.
 	internal bool HammermanPendingWins = false;
+
+	// Current Dr. T stage (1..DrTMaxStage). Everything the client shows or
+	// scales — the map badge number, the "Dr. T Stage <n>" name and the level
+	// generateDrTerrorLevel builds — comes from the stage node's -(stage+3)
+	// subtype, which is built from this number, so it is the only Dr. T state
+	// the server owns. Advanced by AttackResultMessage when a stage's
+	// headquarters falls; wraps back to stage 1 after stage 7.
+	internal int DrTStage = DrTFirstStage;
+
+	// Current War Factory stage (1..GearheartMaxStage), the same server-owned
+	// state as DrTStage. The map badge and the in-battle header both read the
+	// node's 0x54 field, which EncodeActiveGearheartNode fills from this
+	// number. Advanced by AttackResultMessage when the factory's headquarters
+	// falls; wraps back to stage 1 after stage 7.
+	internal int GearheartStage = GearheartFirstStage;
 
 	// Composite megabase ranking score, the same format the 30.125 client uses
 	// (LogicLevel::calculateMegabaseScore): 1000000*level + 1000*destroyed + total.
@@ -346,7 +396,7 @@ internal class ClientAvatar : Avatar
 			list.AddInt(Resource_Scrap);
 			list.AddInt(3000023);
 			list.AddInt(Resource_Ticket);
-			bool isHammermanTestPlayer = UserID == HammermanTestPlayerId;
+			bool isHammermanTestPlayer = UserID == HammermanTestPlayerId || hammermanBattleSnapshot;
 			list.AddRange(BoatsInfo.EncodeDataSlotList());
 			list.AddRange(CharacterLevel.EncodeDataSlotList());
 			list.AddRange(SpellLevel.EncodeDataSlotList());
@@ -409,17 +459,46 @@ internal class ClientAvatar : Avatar
 			list.AddInt(17000022);
 			list.AddInt(Commodity_SelectedHero);
 			list.AddRange(EnsurePlayerMapState().Encode(this));
-			list.AddRange(TestValueManager.ReadJToken(jObject["ClientAvatar_end"]));
+			// PlayerMapState already encodes the native map trailer. Historical
+			// runtime configs contain the same trailer in ClientAvatar_end; adding
+			// it twice shifts the next avatar and EnemyHomeData's routing fields.
 			return list.ToArray();
 		}
 	}
 
-	// The tail of the avatar blob is one counted list of CustomCommodityData pairs.
-	// It is taken from the runtime config (which carries the whole client state the
-	// original server used to send) with the values this server owns patched in:
-	//   * the Trader visit counters, for every player, and
-	//   * the Hammerman event commodities, for the test player only.
-	// PatchCommodityValue only replaces values, so the pair count stays valid.
+	// Isolate the battle event and visitor fleet from the persistent owner
+	// avatar and the combined test archipelago's Dr. T event.
+	internal byte[] EncodeHammermanBattleAvatar(HammermanArmyPredictor.Fleet fleet = null)
+	{
+		var snapshot = (ClientAvatar)MemberwiseClone();
+		snapshot.hammermanBattleSnapshot = true;
+		if (fleet != null)
+		{
+			// Hammerman owns the visitor army. The player's selected hero must
+			// not become an enemy troop or an available attacker control.
+			snapshot.Commodity_SelectedHero = 0;
+			snapshot.HeroSelectedAbilities = new List<DataSlot>();
+			// Supply the fleet before native loadingFinished / replay recording.
+			// The native helper refines this snapshot, but a zero placeholder
+			// fleet must never reach the ordinary attack end check during loading.
+			snapshot.BoatsInfo = new List<DataSlot>();
+			snapshot.BoatLevel = new List<DataSlot>();
+			snapshot.CharacterLevel = new List<DataSlot>();
+			for (int i = 0; i < fleet.BoatCount; i++)
+			{
+				snapshot.BoatsInfo.Add(new DataSlot(4000000, 0));
+				snapshot.BoatLevel.Add(new DataSlot(28000000, 19));
+			}
+			foreach (var boat in fleet.Boats)
+			{
+				snapshot.BoatsInfo[boat.BoatIndex] = new DataSlot(boat.UnitGlobalId, boat.Count);
+				if (!snapshot.CharacterLevel.Any(slot => slot.Data == boat.UnitGlobalId))
+					snapshot.CharacterLevel.Add(new DataSlot(boat.UnitGlobalId, boat.Level));
+			}
+		}
+		return snapshot.Encode;
+	}
+
 	private List<byte> EncodeCommodityTestValues(JToken configuredValues, TraderCommoditySnapshot trader, bool patchEvents)
 	{
 		if (configuredValues is JArray configuredArray && configuredArray.Count > 0)
@@ -430,7 +509,11 @@ internal class ClientAvatar : Avatar
 			bool eventsPatched = true;
 			if (patchEvents)
 			{
-				bool currentEventPatched = PatchCommodityValue(patchedArray, CurrentEventCommodityGlobalId, HammermanEventIndex);
+				// Home selects Dr. T for the combined test archipelago's attack
+				// nodes. Battle snapshots select Hammerman so the native helper
+				// and event AI use its defence curve and gunboat parameters.
+				bool currentEventPatched = PatchCommodityValue(patchedArray, CurrentEventCommodityGlobalId,
+					hammermanBattleSnapshot ? HammermanEventIndex : DrTEventIndex);
 				bool progressPatched = PatchCommodityValue(patchedArray, CurrentEventProgressCommodityGlobalId, HammermanStage);
 				bool seedPatched = PatchCommodityValue(patchedArray, CurrentEventSeedCommodityGlobalId, HammermanEventSeed);
 				bool attacksPatched = PatchCommodityValue(patchedArray, CurrentEventAttacksCommodityGlobalId, 0);
@@ -465,7 +548,7 @@ internal class ClientAvatar : Avatar
 		if (patchEvents)
 		{
 			pairs.Add(CurrentEventCommodityGlobalId);
-			pairs.Add(HammermanEventIndex);
+			pairs.Add(hammermanBattleSnapshot ? HammermanEventIndex : DrTEventIndex);
 			pairs.Add(CurrentEventProgressCommodityGlobalId);
 			pairs.Add(HammermanStage);
 			pairs.Add(CurrentEventSeedCommodityGlobalId);
@@ -536,38 +619,24 @@ internal class ClientAvatar : Avatar
 		{
 			HammermanStage++;
 		}
+		else
+		{
+			HammermanEventCompleted = true;
+		}
 	}
 
-	// Settles the defence armed by the last replay. Returns true when a wave was
-	// actually cleared (so the caller knows it has to persist the save).
-	//
-	// The primary settle point is the GoHomeMessage that the battle-end screen's
-	// own button sends (see that handler), which is also the only one early
-	// enough for the client to *see* the advance: the OwnHomeData sent in reply
-	// carries the new stage in commodity 17000005, the value the Defend panel is
-	// generated from. The other two callers are safety nets for a client that was
-	// closed from the result screen (login) or that pressed Defend again without
-	// the message getting through (the press).
-	internal bool ResolvePendingHammermanDefence()
+	// Called when a Dr. T stage is cleared (its headquarters fell). The event is
+	// a 7-stage cycle, so stage 7 wraps back to stage 1.
+	internal void AdvanceDrTStage()
 	{
-		if (HammermanPendingStage <= 0)
-		{
-			return false;
-		}
+		DrTStage = DrTStage >= DrTMaxStage ? DrTFirstStage : DrTStage + 1;
+	}
 
-		int playedStage = HammermanPendingStage;
-		bool cleared = HammermanPendingWins && playedStage == HammermanStage;
-		HammermanPendingStage = 0;
-		HammermanPendingWins = false;
-
-		if (cleared)
-		{
-			AdvanceHammermanStage();
-		}
-
-		Logger.Write($"[Hammerman] settled wave {playedStage} defence for player {UserID}: " +
-			$"declared {(cleared ? "held" : "lost")}, wave now {HammermanStage}.");
-		return cleared;
+	// Called when a War Factory stage is cleared (the factory's headquarters
+	// fell). Played as the same 7-stage cycle as Dr. T.
+	internal void AdvanceGearheartStage()
+	{
+		GearheartStage = GearheartStage >= GearheartMaxStage ? GearheartFirstStage : GearheartStage + 1;
 	}
 
 	// The wave a client draws is commodity 17000005 and nothing else carries it:
@@ -665,8 +734,11 @@ internal class ClientAvatar : Avatar
 				{ "MegabaseCompletedStageCount", MegabaseCompletedStageCount },
 				{ "MegabaseScore", MegabaseScore },
 				{ "HammermanStage", HammermanStage },
+				{ "HammermanEventCompleted", HammermanEventCompleted },
 				{ "HammermanPendingStage", HammermanPendingStage },
 				{ "HammermanPendingWins", HammermanPendingWins },
+				{ "DrTStage", DrTStage },
+				{ "GearheartStage", GearheartStage },
 				{ "Trader", (Trader ?? new TraderVisit()).Save() },
 				{ "RegistrationTime", RegistrationTime },
 				{ "Layout", Layout },
@@ -991,6 +1063,7 @@ internal class ClientAvatar : Avatar
 		// Saves written before Hammerman Strikes Back progression existed start on
 		// wave 1, which is what the event commodity used to be hardcoded to.
 		HammermanStage = jObject.Value<int?>("HammermanStage") ?? HammermanEventProgress;
+		HammermanEventCompleted = jObject.Value<bool?>("HammermanEventCompleted") ?? false;
 		if (HammermanStage < HammermanEventProgress || HammermanStage > HammermanMaxStage)
 		{
 			HammermanStage = HammermanEventProgress;
@@ -1003,6 +1076,19 @@ internal class ClientAvatar : Avatar
 			HammermanPendingStage = 0;
 		}
 		HammermanPendingWins = HammermanPendingStage > 0 && (jObject.Value<bool?>("HammermanPendingWins") ?? false);
+		// Saves written before Dr. T progression existed start on stage 1, which
+		// is what the stage node's subtype is otherwise hardcoded to.
+		DrTStage = jObject.Value<int?>("DrTStage") ?? DrTFirstStage;
+		if (DrTStage < DrTFirstStage || DrTStage > DrTMaxStage)
+		{
+			DrTStage = DrTFirstStage;
+		}
+		// Same defaulting for the War Factory as for Dr. T above.
+		GearheartStage = jObject.Value<int?>("GearheartStage") ?? GearheartFirstStage;
+		if (GearheartStage < GearheartFirstStage || GearheartStage > GearheartMaxStage)
+		{
+			GearheartStage = GearheartFirstStage;
+		}
 		// The wave is the whole event state a player can see: the fleet panel and
 		// the map badge are both drawn from commodity 17000005, so a save whose
 		// value the server did not pick up is indistinguishable from a client that
@@ -1011,6 +1097,8 @@ internal class ClientAvatar : Avatar
 		{
 			Logger.Write($"[Hammerman] {PPFilePath}: loaded wave {HammermanStage} for player {UserID} " +
 				$"(pending wave {HammermanPendingStage}, declared {(HammermanPendingWins ? "held" : "lost")}).");
+			Logger.Write($"[DrT] {PPFilePath}: loaded stage {DrTStage} for player {UserID}.");
+			Logger.Write($"[Gearheart] {PPFilePath}: loaded stage {GearheartStage} for player {UserID}.");
 		}
 		// Saves written before the Trader existed have no visit; EnsureVisit rolls one
 		// on the next login.

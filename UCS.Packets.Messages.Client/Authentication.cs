@@ -203,11 +203,13 @@ internal class Authentication : Message
 				ContentVersion = ContentVersion
 			}.Send();
 			new AvatarStreamMessage(Device).Send();
-			// A Hammerman Strikes Back defence played before the client was closed
-			// is settled here, so the home data below already shows the cleared
-			// wave on the event base and in the event commodity.
-			if (player_level.Avatar.ResolvePendingHammermanDefence())
+			// Discard an interrupted defence; only a received live result advances it.
+			if (player_level.Avatar.HammermanPendingStage > 0)
 			{
+				// A disconnected battle has no confirmed live result. Retrying must
+				// never convert a crash or an old replay declaration into a win.
+				player_level.Avatar.HammermanPendingStage = 0;
+				player_level.Avatar.HammermanPendingWins = false;
 				VictoryPointManager.PersistAvatar(player_level.Avatar);
 			}
 			new OwnHomeDataMessage(Device).Send();
