@@ -136,10 +136,6 @@ internal class ClientAvatar : Avatar
 
 	internal int Commodity_SelectedHero;
 
-	internal int ExtraVpCollected; // native custom commodity 17000003
-
-	internal int IntelMisses; // native custom commodity 17000006
-
 	internal int Resource_Resource1;
 
 	internal int Resource_Resource2;
@@ -456,8 +452,8 @@ internal class ClientAvatar : Avatar
 			// describe another player's visit. Every player therefore gets them patched
 			// from the visit the server announces with command 18 right after this
 			// message. Only the event commodities stay limited to the test player.
-			list.AddRange(EncodeBattleCounter(EncodeBattleCounter(EncodeCommodityTestValues(jObject["OwnHomeDataMessage_test2B"],
-				TraderService.GetCommoditySnapshot(this), isHammermanTestPlayer), 17000003, ExtraVpCollected), 17000006, IntelMisses));
+			list.AddRange(EncodeCommodityTestValues(jObject["OwnHomeDataMessage_test2B"],
+				TraderService.GetCommoditySnapshot(this), isHammermanTestPlayer));
 			list.AddInt(17000014);
 			list.AddInt(m_vScore);
 			list.AddInt(17000022);
@@ -501,41 +497,6 @@ internal class ClientAvatar : Avatar
 			}
 		}
 		return snapshot.Encode;
-	}
-
-	// The two hero DataSlot lists precede the counted custom commodities.
-	// Its count already includes OldScore/SelectedHero, appended by Encode.
-	// Update/insert battle bonus counters in both clean and runtime configs.
-	private List<byte> EncodeBattleCounter(List<byte> bytes, int commodity, int value)
-	{
-		int ReadAt(int offset) => (bytes[offset] << 24) | (bytes[offset + 1] << 16) |
-			(bytes[offset + 2] << 8) | bytes[offset + 3];
-		void WriteAt(int offset, int value)
-		{
-			bytes[offset] = (byte)(value >> 24); bytes[offset + 1] = (byte)(value >> 16);
-			bytes[offset + 2] = (byte)(value >> 8); bytes[offset + 3] = (byte)value;
-		}
-		int position = 0;
-		for (int i = 0; i < 2; i++)
-		{
-			if (position + 4 > bytes.Count) return bytes;
-			int slots = ReadAt(position);
-			if (slots < 0 || slots > (bytes.Count - position - 4) / 8) return bytes;
-			position += 4 + slots * 8;
-		}
-		if (position + 4 > bytes.Count) return bytes;
-		int count = ReadAt(position);
-		if (count < 2 || (long)(count - 2) * 8 != bytes.Count - position - 4) return bytes;
-		for (int i = position + 4; i < bytes.Count; i += 8)
-		{
-			if (ReadAt(i) != commodity) continue;
-			WriteAt(i + 4, value);
-			return bytes;
-		}
-		WriteAt(position, count + 1);
-		bytes.AddInt(commodity);
-		bytes.AddInt(value);
-		return bytes;
 	}
 
 	private List<byte> EncodeCommodityTestValues(JToken configuredValues, TraderCommoditySnapshot trader, bool patchEvents)
@@ -783,8 +744,6 @@ internal class ClientAvatar : Avatar
 				{ "Layout", Layout },
 				{ "LastHBCheatCommand", LastHBCheatCommand },
 				{ "Commodity_SelectedHero", Commodity_SelectedHero },
-				{ "IntelMisses", IntelMisses },
-				{ "ExtraVpCollected", ExtraVpCollected },
 				{ "EnableAlliance", EnableAlliance },
 				{ "AllianceId", AllianceId },
 				{ "AllianceName", AllianceName },
@@ -1148,8 +1107,6 @@ internal class ClientAvatar : Avatar
 		Layout = jObject.Value<string>("Layout");
 		LastHBCheatCommand = jObject.Value<string>("LastHBCheatCommand");
 		Commodity_SelectedHero = jObject.Value<int>("Commodity_SelectedHero");
-		IntelMisses = Math.Max(0, Math.Min(100, jObject.Value<int?>("IntelMisses") ?? 0));
-		ExtraVpCollected = Math.Max(0, Math.Min(200, jObject.Value<int?>("ExtraVpCollected") ?? 0));
 		EnableAlliance = jObject.Value<bool>("EnableAlliance");
 		AllianceId = jObject.Value<long>("AllianceId");
 		AllianceName = jObject.Value<string>("AllianceName");

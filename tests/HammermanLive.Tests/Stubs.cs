@@ -4,7 +4,6 @@ using UCS.Packets;
 
 namespace UCS.Core
 {
-    internal static class NpcBaseGenerationManager { internal static void AdvanceGeneration(long tile) { } }
     internal static class Logger
     {
         internal static void Write(string s) { }
@@ -53,13 +52,6 @@ namespace UCS.Logic
 }
 namespace UCS.Logic.Manager
 {
-    internal class BattleBonusLoot
-    {
-        internal int Won;
-        internal static BattleBonusLoot Read(Reader reader) => null;
-        internal bool Matches(Device device) => false;
-        internal void Credit(Device device) { }
-    }
     internal static class CSVManager
     {
         internal static Table Tables = new();
@@ -104,7 +96,7 @@ namespace UCS.Packets
         internal int PendingOutpostLevelId, PendingOutpostRes, PendingOutpostProduction;
         internal string PendingOutpostNpcName, PendingOutpostLevelFile;
         internal long PendingBattleTargetId;
-        internal bool PendingBattleIsHammermanDefence, PendingBattleIsNpc, PendingBattleBonusEligible;
+        internal bool PendingBattleIsHammermanDefence, PendingBattleIsNpc;
         internal bool FirstExecuteCommandsProcessed;
         internal int PendingHammermanActionCount, PendingHammermanLastTick;
         internal List<JObject> PendingHammermanActions;
@@ -146,7 +138,6 @@ namespace UCS.Core.Network
 }
 namespace UCS.Packets.Messages.Server
 {
-    internal class IntelMessage : Message { internal IntelMessage(Device d) : base(d) { Identifier = 24352; } }
     internal class HomeBattleReplayFailedMessage : Message { internal int Reason; internal HomeBattleReplayFailedMessage(Device d) : base(d) { Identifier = 24116; } }
     internal class OwnHomeDataMessage : Message { internal OwnHomeDataMessage(Device d) : base(d) { Identifier = 24101; } }
     internal class AvatarStreamMessage : Message { internal AvatarStreamMessage(Device d) : base(d) { } }

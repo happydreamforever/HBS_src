@@ -102,7 +102,7 @@ public static class AllianceCodec
 		d.AddInt(0);                       // +0x24 order
 		d.AddInt(0);                       // +0x28 previousOrder
 		d.AddBool(false);                  // +0x30 newMember
-		d.AddInt(m.CollectedIntel);        // +0x34 collectedIntel
+		d.AddInt(0);                       // +0x34 collectedIntel
 		d.AddInt(0);                       // +0x40 numberOnePosCounter
 		d.AddInt(0);                       // +0x44 coopAttackStatus
 		// Conditional homeId LogicLong: ALWAYS send (1) + zero LogicLong.
@@ -130,7 +130,7 @@ public static class AllianceCodec
 		return new[]
 		{
 			0,                                                 // +0x18 nextAllianceSize
-			a.Intel,                                           // +0x1c intel
+			0,                                                 // +0x1c intel
 			mission.StartedMissions,                           // +0x20 startedMissions
 			0,                                                 // +0x24 operationSuccessRate
 			mission.LastStartedMissionId,                      // +0x28 lastStartedMissionId
@@ -151,7 +151,7 @@ public static class AllianceCodec
 	//   wire #  offset  field                        value sent
 	//   1       +0x18   nextAllianceSize             0 — no member-capacity upgrade implemented;
 	//                                                   non-zero makes the client draw that element
-	//   2       +0x1c   intel                        Alliance.Intel — saved battle Intel
+	//   2       +0x1c   intel                        0 — Alliance has no intel
 	//   3       +0x20   startedMissions              CoopMission.StartedMissions
 	//   4       +0x24   operationSuccessRate         0
 	//   5       +0x28   lastStartedMissionId         CoopMission.LastStartedMissionId

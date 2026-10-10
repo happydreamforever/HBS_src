@@ -642,7 +642,7 @@ internal sealed class PlayerMapState
 		// The five bundle ints ARE the tile's loot: LogicMapNode::decode
 		// (0x2eea8a) reads them into the node's embedded LogicResourceBundle and
 		// LogicGameMode::setLootForAttacker (0x2f7164) uses that bundle as the
-		// battle's normal resource loot; bonus-drop icons use separate native rolls. Order
+		// battle's available loot — the pool "Chance to get" draws from. Order
 		// is resources.csv row order: Diamonds, gold, wood, stone, iron. Only
 		// npc_base tiles carry loot; see NpcTileLoot.
 		bool isNpcBase = string.Equals(nodeName, "npc_base", StringComparison.Ordinal);
@@ -664,10 +664,7 @@ internal sealed class PlayerMapState
 		list.AddBool(false);
 		list.AddInt(0);
 		list.AddInt(isDeepsea ? GetDeepseaCompletedMissionMask(tileIndex) : regionIndex);
-		// Native node+0x58 is the per-building bonus-roll seed. A constant zero
-		// repeated identical drops on every base. Keep the encounter's existing
-		// procedural seed stable across scouting/retries and change it on a win.
-		list.AddInt(isNpcBase ? NpcBaseGenerationManager.SeedFor(tileIndex) : 0);
+		list.AddInt(0);
 		list.AddString(null);
 		list.AddInt(0);
 	}

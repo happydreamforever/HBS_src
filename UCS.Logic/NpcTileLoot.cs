@@ -6,12 +6,20 @@ using UCS.Files.CSV_Logic;
 
 namespace UCS.Logic;
 
-// Native 30.125 reads this normal-resource bundle from the map-node wire.
-// LogicGameMode::setLootForAttacker uses it as available gold/wood/stone/iron.
-// It is separate from the "Chance to get" bonus icons: Power Stones,
-// prototype parts and Intel are rolled natively, reported by 14101's CGT
-// extension and persisted by BattleBonusLoot. GoHome credits this bundle
-// only after a confirmed NPC victory.
+// 30.125 has no battle-result message: the only battle-end traffic is the
+// payload-less EndCombatCommand (603) inside ExecuteCommandsMessage (14102)
+// and GoHomeMessage (14101, a bool its ctor never sets), so the server can
+// never learn stars, destruction percent or looted amounts. What the client
+// DOES read from the server is the loot bundle on the map-node wire —
+// LogicMapNode::decode (0x2eea8a) reads five per-resource ints into the node's
+// embedded LogicResourceBundle, and LogicGameMode::setLootForAttacker
+// (0x2f7164) uses that bundle as the battle's available loot through
+// LogicPlayerMap::getTileLootAmount (0x2f13a4), only falling back to a
+// snapshot of the defender avatar's resources when the tile has none. That
+// bundle is therefore this server's authoritative NPC tile loot:
+// PlayerMapState.EncodeNode states it on the wire, and GoHomeMessage credits
+// the same numbers when the attacker comes home, so the battle screens and
+// the resource bars agree.
 //
 // Amounts are server-designed — npcs.csv carries no loot data (its Loot
 // column is 0 on every row and the level JSONs give buildings no stored

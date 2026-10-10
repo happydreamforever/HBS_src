@@ -223,7 +223,11 @@ internal class Authentication : Message
 			ResourceGrantTest.Start(Device);
 			new AllianceStreamMessage(Device).Send();
 			new MegabaseEventInfoMessage(Device).Send();
-			new IntelMessage(Device).Send();
+			new IntelMessage(Device)
+			{
+				IntelCount = 250,
+				IntelCapacity = 1000
+			}.Send();
 			new MaintenanceInboundMessage(Device)
 			{
 				SecondsUntilMaintenance = 259200

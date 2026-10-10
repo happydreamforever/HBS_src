@@ -16,7 +16,6 @@ public class AllianceMember
 	public int Role = 1;   // 1 MEMBER, 2 LEADER, 3 OFFICER, 4 COLEADER
 	public int Score;
 	public int Level;
-	public int CollectedIntel;
 }
 
 public class Alliance
@@ -31,8 +30,6 @@ public class Alliance
 	public bool ChatFilterOn;
 	public int Score;
 	public int MaxMembers = 50;
-	public int Intel;
-	public int IntelCapacity = 1000; // configurable; preserves this server's existing capacity
 	public List<AllianceMember> Members = new List<AllianceMember>();
 	public List<long> PendingRequests = new List<long>();
 	public CoopMissionState CoopMission { get; set; } = new CoopMissionState();
@@ -350,20 +347,6 @@ public static class AllianceManager
 			a.AllianceType = type;
 			a.RequiredScore = requiredScore;
 			a.ChatFilterOn = chatFilterOn;
-			Save();
-		}
-	}
-
-	public static void CollectIntel(long allianceId, long avatarId)
-	{
-		lock (_lock)
-		{
-			EnsureLoaded();
-			if (!_alliances.TryGetValue(allianceId, out Alliance alliance)) return;
-			AllianceMember member = alliance.GetMember(avatarId);
-			if (member == null) return;
-			alliance.Intel = (int)Math.Min(Math.Max(0, alliance.IntelCapacity), (long)Math.Max(0, alliance.Intel) + 1);
-			member.CollectedIntel = (int)Math.Min(int.MaxValue, (long)Math.Max(0, member.CollectedIntel) + 1);
 			Save();
 		}
 	}

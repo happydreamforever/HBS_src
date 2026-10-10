@@ -68,7 +68,6 @@ internal class Device
 	// For NPC attacks, this holds the NPC level id (negative to distinguish).
 	internal long   PendingBattleTargetId    = 0L;
 	internal bool   PendingBattleIsNpc       = false;
-	internal bool PendingBattleBonusEligible;
 
 	// Live Hammerman defence uses its own action/result tracking and never
 	// enters the normal NPC/PvP loot or attack-history settlement.
@@ -93,7 +92,6 @@ internal class Device
 	{
 		PendingBattleTargetId = 0L;
 		PendingBattleIsNpc = false;
-		PendingBattleBonusEligible = false;
 		PendingBattleIsHammermanDefence = false;
 		PendingHammermanActionCount = 0;
 		PendingHammermanLastTick = 0;

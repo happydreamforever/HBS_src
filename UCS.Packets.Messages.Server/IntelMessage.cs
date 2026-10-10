@@ -1,10 +1,13 @@
 using UCS.Helpers.List;
-using UCS.Logic.Clan;
 
 namespace UCS.Packets.Messages.Server;
 
 internal class IntelMessage : Message
 {
+	internal int IntelCount;
+
+	internal int IntelCapacity;
+
 	public IntelMessage(Device client)
 		: base(client)
 	{
@@ -13,8 +16,7 @@ internal class IntelMessage : Message
 
 	internal override void Encode()
 	{
-		Alliance alliance = AllianceManager.Get(Device.Player.Avatar.AllianceId);
-		Data.AddInt(alliance?.Intel ?? 0);
-		Data.AddInt(alliance?.IntelCapacity ?? 0);
+		Data.AddInt(IntelCount);
+		Data.AddInt(IntelCapacity);
 	}
 }
