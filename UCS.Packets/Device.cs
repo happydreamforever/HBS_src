@@ -5,6 +5,7 @@ using UCS.Core.Network;
 using UCS.Helpers;
 using UCS.Helpers.Binary;
 using UCS.Logic;
+using UCS.Logic.Manager;
 using UCS.Logic.Clan.StreamEntry;
 using UCS.Logic.StreamEntry;
 using UCS.Logic.Enums;
@@ -69,6 +70,7 @@ internal class Device
 	internal long   PendingBattleTargetId    = 0L;
 	internal bool   PendingBattleIsNpc       = false;
 	internal bool PendingBattleBonusEligible;
+	internal BossBaseRewards.Battle PendingBossBattle;
 
 	// Live Hammerman defence uses its own action/result tracking and never
 	// enters the normal NPC/PvP loot or attack-history settlement.
@@ -109,6 +111,7 @@ internal class Device
 		PendingBattleTargetId = 0L;
 		PendingBattleIsNpc = false;
 		PendingBattleBonusEligible = false;
+		PendingBossBattle = null;
 		PendingBattleIsHammermanDefence = false;
 		PendingBattleIsCoop = false;
 		PendingMegabaseLevelFile = null;

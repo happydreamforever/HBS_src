@@ -107,7 +107,8 @@ internal class GoHomeMessage : Message
 	}
 
 	// 14101 now carries the native result and bonus inventory. Award the
-	// ordinary NPC map bundle only for a confirmed victory. Scouting, aborts,
+	// captured boss reward or ordinary NPC bundle only for a confirmed victory.
+	// Scouting, aborts,
 	// losses and unpatched clients must not mint a full victory reward.
 	private bool SettleNpcAttackBattle(bool won)
 	{
@@ -122,6 +123,14 @@ internal class GoHomeMessage : Message
 		}
 		ClientAvatar attacker = Device.Player.Avatar;
 		long tile = Device.PendingBattleTargetId;
+		if (Device.PendingBossBattle != null)
+		{
+			if (won) BossBaseRewards.CreditVictory(Device);
+			Device.ClearPendingBattle();
+			Device.PlayerState = State.LOGGED;
+			VictoryPointManager.PersistAvatar(attacker);
+			return true;
+		}
 		int[] loot = NpcTileLoot.ForTile(tile);
 		int total = loot[1] + loot[2] + loot[3] + loot[4];
 		if (won && total > 0)

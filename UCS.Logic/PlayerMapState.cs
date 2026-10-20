@@ -1417,10 +1417,11 @@ internal sealed class PlayerMapState
 		// (0x2eea8a) reads them into the node's embedded LogicResourceBundle and
 		// LogicGameMode::setLootForAttacker (0x2f7164) uses that bundle as the
 		// battle's normal resource loot; bonus-drop icons use separate native rolls. Order
-		// is resources.csv row order: Diamonds, gold, wood, stone, iron. Only
-		// npc_base tiles carry loot; see NpcTileLoot.
+		// is resources.csv row order: Diamonds, gold, wood, stone, iron. Boss
+		// tiles use their native CSV/event bundle; ordinary npc_base tiles use NpcTileLoot.
 		bool isNpcBase = string.Equals(nodeName, "npc_base", StringComparison.Ordinal);
-		int[] tileLoot = isNpcBase ? NpcTileLoot.ForTile(tileIndex) : null;
+		int[] tileLoot = BossBaseRewards.ForTile(playerId, tileIndex, drtStage)?.Loot
+			?? (isNpcBase ? NpcTileLoot.ForTile(tileIndex) : null);
 		for (int i = 0; i < ResourceBundleCount; i++)
 		{
 			list.AddInt(tileLoot != null && i < tileLoot.Length ? tileLoot[i] : 0);
@@ -1517,9 +1518,10 @@ internal sealed class PlayerMapState
 		list.AddInt(regionIndex);
 		list.AddInt(nodeIndex);
 		list.AddString(DrTTID);
+		int[] loot = BossBaseRewards.ForTile(ClientAvatar.HammermanTestPlayerId, ClientAvatar.DrTTropicalTile, drtStage).Loot;
 		for (int i = 0; i < ResourceBundleCount; i++)
 		{
-			list.AddInt(0);
+			list.AddInt(loot[i]);
 		}
 		list.AddInt((int)MapNodeType.Npc);
 		list.AddInt(-3 - drtStage);
@@ -1550,9 +1552,10 @@ internal sealed class PlayerMapState
 		list.AddInt(regionIndex);
 		list.AddInt(nodeIndex);
 		list.AddString(GearheartNodeName);
+		int[] loot = BossBaseRewards.ForTile(ClientAvatar.HammermanTestPlayerId, ClientAvatar.GearheartTile, 0).Loot;
 		for (int i = 0; i < ResourceBundleCount; i++)
 		{
-			list.AddInt(0);
+			list.AddInt(loot[i]);
 		}
 		list.AddInt((int)MapNodeType.UniqueNpc);
 		list.AddInt(GetNodeSubtype(null, nodeIndex, GearheartNodeName));

@@ -52,6 +52,10 @@ namespace UCS.Packets.Messages.Client
                 return;
             }
 
+            // Boss resources use the captured native 14101 result. This old
+            // client-supplied loot packet must not bypass that calculation.
+            if (Device.PendingBossBattle != null || Device.PlayerState != State.IN_BATTLE || Device.PendingBattleTargetId <= 0) return;
+
             // The client computes the looted amounts on the battle-end screen and
             // reports them here. Credit them to the attacker BEFORE the
             // OwnHomeDataMessage below re-sends the resource list — 24101 carries

@@ -141,6 +141,10 @@ internal class NpcDataMessage : Message
 		int num3 = LevelID - (num2 << 8);
 		int globalID = num2 + 38000000;
 		Logger.WriteDebug($"RegionIndex: {num2}, RegionNodeIndex: {num3}");
+		BossBaseRewards.Definition boss = CoopBaseTileIndex < 0 && AttackPlayerID <= 0 && WarFactoryArtifactType == 999 &&
+			string.IsNullOrEmpty(LevelFileOverride) && string.IsNullOrEmpty(LayoutOverride) && string.IsNullOrEmpty(LevelOverride) &&
+			!doGenerateBase && !doNewGenerateBase && !doLoadEditorBase
+			? BossBaseRewards.ForTile(Device.Player.Avatar.UserID, LevelID, Device.Player.Avatar.DrTStage) : null;
 		string text = "";
 		int boundNpcRow = -1;
 		if (NpcGlobalIdOverride > 0)
@@ -218,15 +222,9 @@ internal class NpcDataMessage : Message
 			Logger.WriteDebug("[NpcData] Level path empty, using fallback harbor_empty.json");
 			text = "level/generate/harbor_empty.json";
 		}
-		if (string.IsNullOrEmpty(LevelFileOverride) && num2 == 23 && num3 == 0)
+		if (boss != null)
 		{
-			Logger.WriteDebug("恐怖博士的热带岛，启动！");
-			text = "level/generate/small_b_dummy.json";
-		}
-		else if (num2 == 33 && num3 == 1)
-		{
-			Logger.WriteDebug("恐怖博士的火山岛，启动！");
-			text = "level/generate/enemybase_dummy.json";
+			text = boss.Npc.LevelFile;
 		}
 		else if (string.Compare(text, "level/reference/hq1.json") == 0)
 		{
@@ -511,22 +509,7 @@ internal class NpcDataMessage : Message
 		Data.AddString(value);
 		Data.AddInt(-1);
 		Data.AddRange(Device.Player.Avatar.Encode);
-		if (LevelID == UCS.Logic.ClientAvatar.DrTTropicalTile)
-		{
-			num8 = 17000336;
-		}
-		else if (LevelID == UCS.Logic.ClientAvatar.DrTVolcanoTile)
-		{
-			num8 = 17000387;
-		}
-		else if (LevelID == 14848)
-		{
-			num8 = 17000693;
-		}
-		else if (LevelID == 28416)
-		{
-			num8 = 17000594;
-		}
+		if (boss != null) num8 = boss.Npc.GetGlobalID();
 		if (LayoutOverride != null && !LayoutOverride.Equals(""))
 		{
 			string layoutOverride = LayoutOverride;
@@ -573,8 +556,8 @@ internal class NpcDataMessage : Message
 		{
 			Device.PendingBattleTargetId = LevelID; // final wire tile, after overrides
 			Device.PendingBattleBonusEligible = LevelID > 0 && CoopBaseTileIndex < 0 &&
-				Device.PendingOutpostLevelId == 0 && WarFactoryArtifactType == 999 &&
-				LevelID != UCS.Logic.ClientAvatar.GearheartTile;
+				Device.PendingOutpostLevelId == 0 && WarFactoryArtifactType == 999;
+			BossBaseRewards.Arm(Device, boss);
 		}
 		Data.AddInt(num8);
 		Logger.WriteDebug($"最终的npc_global_id数值：{num8}");

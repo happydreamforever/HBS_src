@@ -13,11 +13,9 @@ namespace UCS.Logic;
 // extension and persisted by BattleBonusLoot. GoHome credits this bundle
 // only after a confirmed NPC victory.
 //
-// Amounts are server-designed — npcs.csv carries no loot data (its Loot
-// column is 0 on every row and the level JSONs give buildings no stored
-// resources, so the client's own storage/producer math nets zero for NPC
-// defenders). They scale with the npc row's ExpLevel, the same level the map
-// badge shows, gated per resource the way progression gates them. Bundle
+// This existing ordinary-NPC policy uses server-designed amounts, scaled
+// with the npc row's ExpLevel and gated per resource. BossBaseRewards handles
+// boss CSV Loot and generated-event multipliers separately. Bundle
 // index 0 is Diamonds and stays 0; 1..4 are Resource1..Resource4
 // (gold/wood/stone/iron) in resources.csv row order.
 internal static class NpcTileLoot
@@ -45,8 +43,8 @@ internal static class NpcTileLoot
 		}
 		// Only plain npc_base tiles carry a loot bundle. Outposts are paid
 		// through their own capture flow (EndCombatCommand → OutpostProduction),
-		// and the unique_npc boss islands (Dr. T / Gearheart / Hammerman) settle
-		// through their stage logic instead of a material reward.
+		// and unique_npc boss islands use BossBaseRewards with their native
+		// CSV/event amounts instead of this ordinary-NPC formula.
 		if (!string.Equals(region.Nodes[nodeIndex], "npc_base", StringComparison.Ordinal))
 		{
 			return loot;

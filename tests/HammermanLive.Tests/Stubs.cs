@@ -116,6 +116,11 @@ namespace UCS.Logic.Clan.StreamEntry.Entries
 }
 namespace UCS.Logic.Manager
 {
+    internal static class BossBaseRewards
+    {
+        internal sealed class Battle { }
+        internal static void CreditVictory(UCS.Packets.Device device) { }
+    }
     internal class BattleBonusLoot
     {
         internal int Won;
@@ -211,6 +216,7 @@ namespace UCS.Packets
         internal string PendingOutpostNpcName, PendingOutpostLevelFile;
         internal string PendingMegabaseLevelFile;
         internal long PendingBattleTargetId;
+        internal UCS.Logic.Manager.BossBaseRewards.Battle PendingBossBattle;
         internal bool PendingBattleIsHammermanDefence, PendingBattleIsNpc, PendingBattleBonusEligible, PendingBattleIsCoop;
         internal bool FirstExecuteCommandsProcessed;
         internal int PendingHammermanActionCount, PendingHammermanLastTick;
