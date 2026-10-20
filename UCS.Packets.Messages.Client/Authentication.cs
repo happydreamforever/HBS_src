@@ -258,8 +258,7 @@ internal class Authentication : Message
 			Logger.Write($"Authentication: claimed pending HTTP login for IP {ip} -> PlayerID {pairedId} (overriding client UserID={UserID})");
 			UserID = pairedId;
 			UserToken = pairedToken;
-			player_level = ResourcesManager.GetPlayer(UserID, UserToken);
-			LogUser();
+			LoadAndLogUser();
 			return;
 		}
 
@@ -268,9 +267,20 @@ internal class Authentication : Message
 			NewUser();
 			return;
 		}
-		player_level = ResourcesManager.GetPlayer(UserID, UserToken);
 		Logger.WriteDebug("Log in,not register!");
-		LogUser();
+		LoadAndLogUser();
+	}
+
+	// Keep reading disk and registering the live level in the same owner
+	// lock as raid settlement. Otherwise a login can load pre-raid timers,
+	// wait for settlement, then install that stale level and restore the stock.
+	private void LoadAndLogUser()
+	{
+		lock (ResourcesManager.GetPlayerLock(UserID))
+		{
+			player_level = ResourcesManager.GetPlayer(UserID, UserToken);
+			LogUser();
+		}
 	}
 
 	private void NewUser()

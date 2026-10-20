@@ -18,7 +18,7 @@ namespace UCS.Packets.Messages.Client
     // callers — the class is a vestige of an older protocol. The real
     // battle-end settle (loot credit, state reset) lives in GoHomeMessage
     // (14101), the one message the client's battle-end screen actually sends.
-    // This handler stays so a client that does report a result keeps working.
+    // This handler retains NPC compatibility; PvP requires the 14101 result.
     internal class AttackResultMessage : Message
     {
         internal int Stars = 0;
@@ -49,6 +49,15 @@ namespace UCS.Packets.Messages.Client
             if (Device.PendingBattleIsHammermanDefence)
             {
                 ProcessHammermanDefence();
+                return;
+            }
+
+            // 30.125 PvP settles through the validated 14101 result. Do not let
+            // this obsolete client-supplied loot packet bypass the holder debit,
+            // or claim a second reward after the pending battle was consumed.
+            if (!Device.PendingBattleIsNpc || Device.PlayerState != State.IN_BATTLE || Device.PendingBattleTargetId <= 0)
+            {
+                Logger.WriteDebug("[AttackResult] ignored legacy resource report without an active NPC battle; PvP uses GoHome.");
                 return;
             }
 

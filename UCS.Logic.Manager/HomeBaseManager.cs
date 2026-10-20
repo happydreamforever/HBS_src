@@ -128,6 +128,7 @@ public class HomeBaseManager
 		// see the original remaining time instead of the decremented value.
 		long nowTs = TimeManager.getLocalTimeStamp();
 		long prevSave = jsonObject.Value<long>("hbLastSave");
+		ResourceProduction.Advance(jsonObject, nowTs);
 		if (prevSave > 0 && nowTs > prevSave)
 			TickTimers((int)Math.Min(nowTs - prevSave, int.MaxValue));
 

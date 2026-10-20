@@ -49,6 +49,11 @@ namespace UCS.Logic
         internal void ProcessHomeBase() { }
     }
     internal class Player { internal ClientAvatar Avatar = new(); internal void Tick() { } }
+    internal static class PvpTileLoot
+    {
+        internal static void WithDefenderLock(UCS.Packets.Device device, Action settle) => settle();
+        internal static int[] Transfer(UCS.Packets.Device device) => new int[5];
+    }
     internal static class NpcTileLoot
     {
         internal static int[] ForTile(long tile) => new int[5];

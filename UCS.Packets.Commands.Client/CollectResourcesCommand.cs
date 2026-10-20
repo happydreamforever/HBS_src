@@ -1,4 +1,5 @@
 using UCS.Core;
+using UCS.Logic;
 using UCS.Helpers.Binary;
 
 namespace UCS.Packets.Commands.Client;
@@ -22,7 +23,8 @@ internal class CollectResourcesCommand : Command
 
 	internal override void Process()
 	{
-		Logger.WriteDebug($"BuildingIndex -> {BuildingIndex}");
+		int collected = PvpTileLoot.Collect(Device, BuildingIndex);
+		Logger.WriteDebug($"BuildingIndex -> {BuildingIndex}, collected -> {collected}");
 		Logger.WriteDebug($"CommandEndValue -> {CommandEndValue}");
 	}
 }

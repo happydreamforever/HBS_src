@@ -51,6 +51,17 @@ internal class GoHomeMessage : Message
 	// home data, so its event stage and prototype inventory are authoritative.
 	internal override void Process()
 	{
+		if (BonusLoot?.Matches(Device) == true && BonusLoot.Won == 1 &&
+			!Device.PendingBattleIsNpc && !Device.PendingBattleIsCoop && !Device.PendingBattleIsHammermanDefence)
+		{
+			PvpTileLoot.WithDefenderLock(Device, ProcessReturn);
+			return;
+		}
+		ProcessReturn();
+	}
+
+	private void ProcessReturn()
+	{
 		Logger.WriteDebug($"GoHomeMessage.UnknownBool -> {UnknownBool}");
 		CoopSpectateManager.Leave(Device);
 
@@ -74,7 +85,7 @@ internal class GoHomeMessage : Message
 			CoopSpectateManager.Finish(Device);
 		}
 		bool settledAttack = SettleNpcAttackBattle(confirmed && BonusLoot.Won == 1);
-		if (confirmed && BonusLoot.Won == 1 && !Device.PendingBattleIsNpc && !Device.PendingBattleIsHammermanDefence)
+		if (confirmed && BonusLoot.Won == 1 && !Device.PendingBattleIsNpc && !Device.PendingBattleIsCoop && !Device.PendingBattleIsHammermanDefence)
 		{
 			// A confirmed victory over the placed PvP target destroys the base:
 			// the tile keeps its owner but the next login blob encodes node+0x44
@@ -82,6 +93,7 @@ internal class GoHomeMessage : Message
 			// Runs before ClearPendingBattle below, while the target id is still
 			// on the device. A scout or a loss sends a bool-only/losing 14101
 			// and never confirms, so the base stays attackable.
+			PvpTileLoot.Transfer(Device);
 			MarkPvpTargetDestroyed();
 		}
 		if (confirmed && !settledAttack)

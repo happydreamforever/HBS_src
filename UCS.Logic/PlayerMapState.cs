@@ -1347,7 +1347,7 @@ internal sealed class PlayerMapState
 		{
 			long opponentId = PvpTargetStore.OpponentFor(playerId, tileIndex);
 			bool destroyed = PvpTargetStore.IsDestroyed(playerId, tileIndex);
-			EncodePvpTargetNode(list, regionIndex, nodeIndex, opponentId, destroyed, MapNodeType.PlayerBase);
+			EncodePvpTargetNode(list, regionIndex, nodeIndex, playerId, opponentId, destroyed, MapNodeType.PlayerBase);
 			return;
 		}
 		// regions.csv player tiles (r11/r13/r17… are full of them): the
@@ -1375,7 +1375,7 @@ internal sealed class PlayerMapState
 		{
 			long tileOwner = PvpTargetStore.EnsureTile(playerId, tileIndex);
 			bool tileDestroyed = PvpTargetStore.IsDestroyed(playerId, tileIndex);
-			EncodePvpTargetNode(list, regionIndex, nodeIndex, tileOwner, tileDestroyed,
+			EncodePvpTargetNode(list, regionIndex, nodeIndex, playerId, tileOwner, tileDestroyed,
 				string.Equals(nodeName, "player_outpost", StringComparison.Ordinal) ? MapNodeType.PlayerOutpost : MapNodeType.PlayerBase);
 			return;
 		}
@@ -1580,17 +1580,18 @@ internal sealed class PlayerMapState
 	//   * node+0x0c = the owner's display name — the same string the reveal's
 	//     and the rematch's AddMapTileCommand send as TileName, so the map
 	//     label and the mid-session replacement label agree.
-	// The bundle stays zeroed (PvP loot display is the defender's business, not
-	// the tile's) and the bonus-roll seed +0x58 stays 0 (no npc generation).
-	private static void EncodePvpTargetNode(List<byte> list, int regionIndex, int nodeIndex, long opponentId, bool destroyed, MapNodeType nodeType)
+	// Quote current wallet and producer stock; settlement recomputes it.
+	// The bonus-roll seed +0x58 stays 0 (no npc generation).
+	private static void EncodePvpTargetNode(List<byte> list, int regionIndex, int nodeIndex, long viewerId, long opponentId, bool destroyed, MapNodeType nodeType)
 	{
 		string ownerName = PvpTargetStore.OpponentName(opponentId);
 		list.AddInt(regionIndex);
 		list.AddInt(nodeIndex);
 		list.AddString(ownerName ?? string.Empty);
+		int[] loot = PvpTileLoot.ForOpponent(viewerId, opponentId, destroyed);
 		for (int i = 0; i < ResourceBundleCount; i++)
 		{
-			list.AddInt(0);
+			list.AddInt(loot[i]);
 		}
 		list.AddInt((int)nodeType);
 		list.AddInt(destroyed ? -2 : nodeIndex);

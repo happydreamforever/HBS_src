@@ -67,6 +67,7 @@ internal class Device
 	// another player, consumed in HomeBattleReplayDataMessage to record a real replay.
 	// For NPC attacks, this holds the NPC level id (negative to distinguish).
 	internal long   PendingBattleTargetId    = 0L;
+	internal long PendingBattleVersion; // invalidates deferred results when a new battle is armed
 	internal bool   PendingBattleIsNpc       = false;
 	internal bool PendingBattleBonusEligible;
 
@@ -106,6 +107,7 @@ internal class Device
 	// so a target can never inherit the previous one's flags.
 	internal void ClearPendingBattle()
 	{
+		PendingBattleVersion++;
 		PendingBattleTargetId = 0L;
 		PendingBattleIsNpc = false;
 		PendingBattleBonusEligible = false;
