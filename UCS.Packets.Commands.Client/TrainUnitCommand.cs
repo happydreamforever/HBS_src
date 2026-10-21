@@ -3,6 +3,7 @@ using Newtonsoft.Json.Linq;
 using UCS.Core;
 using UCS.Files.CSV_Logic;
 using UCS.Helpers.Binary;
+using UCS.Logic;
 using UCS.Logic.DataSlots;
 
 namespace UCS.Packets.Commands.Client;
@@ -51,5 +52,45 @@ internal class TrainUnitCommand : Command
 		Console.WriteLine($"AlwaysZero -> {AlwaysZero}");
 		Console.WriteLine($"TroopID -> {TroopID}");
 		Console.WriteLine($"CommandEndValue -> {CommandEndValue}");
+		LogCost(num3 / housingSpace);
+	}
+
+	// The client charges the load locally — TrainingCost of the troop at the
+	// avatar's armory level for every unit the boat takes on (the same math
+	// LoadoutCost mirrors for preset loads) — so mirror the numbers into the
+	// server log: gold total plus the diamonds instantly training them would
+	// price (getSpeedUpCost over TrainingTime x count).
+	private void LogCost(int count)
+	{
+		Characters troop = (Characters)CSVManager.Tables.GetWithGlobalID(TroopID);
+		if (troop == null || count < 1)
+		{
+			return;
+		}
+		int level = 0;
+		if (Device.Player.Avatar.CharacterLevel != null)
+		{
+			foreach (DataSlot slot in Device.Player.Avatar.CharacterLevel)
+			{
+				if (slot != null && slot.Data == TroopID)
+				{
+					level = slot.Value;
+					break;
+				}
+			}
+		}
+		string[] costs = troop.TrainingCost;
+		int unitCost = 0;
+		if (costs != null && costs.Length > 0)
+		{
+			int li = level < 0 ? 0 : level >= costs.Length ? costs.Length - 1 : level;
+			int.TryParse(costs[li], out unitCost);
+		}
+		int trainSeconds = troop.TrainingTime * count;
+		Logger.Write($"[Cost] TrainUnit player {Device.Player.Avatar.UserID} {troop.Name} x{count} " +
+			$"(level {level}) on boat {ObjectIndex}: {count} * {unitCost} = {count * unitCost} gold" +
+			(trainSeconds > 0
+				? $"; instant-train {trainSeconds} s -> {GamePlayUtil.getSpeedUpCost(trainSeconds)} diamonds"
+				: ""));
 	}
 }

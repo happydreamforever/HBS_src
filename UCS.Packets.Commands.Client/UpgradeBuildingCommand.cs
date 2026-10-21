@@ -46,13 +46,26 @@ internal class UpgradeBuildingCommand : Command
 		int totalTime = GamePlayUtil.BuildTimeToSeconds(globalID, currentLevel);
 		if (totalTime < 1) totalTime = 1;
 
+		// The client charges the upgrade cost locally — the server never sees
+		// the paid amounts on the wire, so mirror them here from the same csv
+		// row: BuildCost[currentLevel] prices current -> target, the same
+		// level index BuildTimeToSeconds above uses for the next level's time.
+		var buildingData = (Buildings)CSVManager.Tables.GetWithGlobalID(globalID);
+		CostLog.Bundle($"UpgradeBuilding player {Device.Player.Avatar.UserID} " +
+			$"{buildingData?.Name ?? globalID.ToString()} ({ObjectIndex}) lvl {currentLevel} -> {targetLevel}",
+			GamePlayUtil.BuildCostToArray(globalID, currentLevel));
+
 		// Instant upgrade (Gem speed-up of an already-finishing timer, OR dev cheat).
 		// The lvl bump happens immediately and no const_t is written.
 		if (IsInstant)
 		{
+			// CommandEndValue is the remaining build time in seconds the
+			// client instant-finished away — the same number its "finish
+			// now" popover priced with getSpeedUpCost.
+			CostLog.InstantFinish($"UpgradeBuilding {buildingData?.Name ?? globalID.ToString()} ({ObjectIndex}) instant finish",
+				CommandEndValue);
 			buildingObj["lvl"] = targetLevel;
 			if (buildingObj["const_t"] != null) buildingObj.Remove("const_t");
-			var buildingData = (Buildings)CSVManager.Tables.GetWithGlobalID(globalID);
 			if (buildingData.XpGain != null && targetLevel < buildingData.XpGain.Length)
 				Device.Player.Avatar.AvatarExp += buildingData.XpGain[targetLevel];
 		}

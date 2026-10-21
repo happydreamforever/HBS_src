@@ -82,6 +82,10 @@ internal class Program
 		Console.ResetColor();
 		Logger.Say();
 		Logger.Say("Preparing Server...\n");
+		// New-build marker: build 32 = [Cost] resource/diamond logging for the
+		// commands where the client pays locally (502 upgrade, 501 build
+		// speed-up, 508 train, train speed-up, 522 artifact pieces).
+		Logger.Write($"[UBS]    Build {Constants.Build} marker: [Cost] resource+diamond logging on 502/501/508/train-speedup/522");
 		Resources.Initialize();
 	}
 

@@ -84,6 +84,9 @@ internal class CreateArtifactCommand : Command
 		}
 
 		SculptorRandom.AddResource(avatar, art.PieceResource, -art.PiecesNeeded);
+		// What the creation just consumed (the server deducts it itself here,
+		// unlike the 502/501/508 commands where only the client pays).
+		Logger.Write($"[Cost] CreateArtifact player {avatar.UserID} {art.Name}: {art.PiecesNeeded} x piece {art.PieceResource}");
 		VictoryPointManager.PersistAvatar(avatar);
 
 		prod.RemoveAll();

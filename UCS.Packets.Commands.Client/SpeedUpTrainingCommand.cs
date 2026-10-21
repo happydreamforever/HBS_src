@@ -1,5 +1,6 @@
 using System;
 using UCS.Helpers.Binary;
+using UCS.Logic;
 
 namespace UCS.Packets.Commands.Client;
 
@@ -24,5 +25,9 @@ internal class SpeedUpTrainingCommand : Command
 	{
 		Console.WriteLine($"ID -> {BuildingIndex}");
 		Console.WriteLine($"CommandEndValue -> {CommandEndValue}");
+		// CommandEndValue = the remaining training seconds the client finished
+		// away — mirror the diamonds its popover priced.
+		CostLog.InstantFinish($"SpeedUpTraining player {Device.Player.Avatar.UserID} building {BuildingIndex}",
+			CommandEndValue);
 	}
 }
