@@ -24,6 +24,8 @@ internal class BuyBuildingCommand : Command
 
 	internal int CommandEndValue;
 
+	internal bool BuyMissingResources;
+
 	internal bool is_statue = false;
 
 	internal bool is_prototype = false;
@@ -40,13 +42,19 @@ internal class BuyBuildingCommand : Command
 		BuildingID = Reader.ReadInt32();
 		UnknownByte = Reader.ReadByte();
 		StorageIndex = Reader.ReadInt32();
-		CommandEndValue = Reader.ReadInt32();
+		ExecuteSubTick = CommandEndValue = Reader.ReadInt32();
 	}
 
 	internal override void Process()
 	{
-		is_statue = ((Buildings)CSVManager.Tables.GetWithGlobalID(BuildingID)).BuildingClass.Equals("Artifact");
-		is_prototype = ((Buildings)CSVManager.Tables.GetWithGlobalID(BuildingID)).BuildingClass.Equals("Prototype");
+		Buildings definition = BuildingConstruction.Definition(BuildingID);
+		if (definition == null || UnknownByte > 1) return;
+		is_statue = definition.BuildingClass == "Artifact";
+		is_prototype = definition.BuildingClass == "Prototype";
+		bool instant = UnknownByte != 0;
+		// Produced statues and prototypes were paid for by their own commands.
+		if (!is_statue && !is_prototype &&
+			!BuildingConstruction.Purchase(Device, definition, X, Y, instant, BuyMissingResources, CommandEndValue)) return;
 		JObject jsonObject = Device.Player.homeBaseManager.jsonObject;
 		JObject jObject = new JObject
 		{
@@ -56,17 +64,10 @@ internal class BuyBuildingCommand : Command
 			{ "y", Y }
 		};
 
-		// Fresh placement: per libg.so's LogicBuilding::save() / ::load(),
-		// the construction marker is "lvl": -1, but the user's APK clamps
-		// it back to 0 in load() (clamp(value, 0, maxLevel-1)) before the
-		// flag is read, so the building ends up rendered as "currently
-		// Level 1 upgrading to Level 2" instead of as a construction site.
-		// Without patching the APK we have to use lvl: 0 and accept the
-		// visual quirk during construction. TickTimers handles the
-		// transition to "built at Level 1" when the const_t timer hits 0.
-		int buildTime = GamePlayUtil.BuildTimeToSeconds(BuildingID, 0);
-		if (buildTime < 1) buildTime = 1;
-		jObject["const_t"] = buildTime;
+		// JSON keeps the target level; the live clock is pinned to the actual
+		// command subtick. A zero-time building completes without a fake timer.
+		int buildTime = is_statue || is_prototype ? 0 : GamePlayUtil.BuildTimeToSeconds(BuildingID, 0);
+		if (!instant && buildTime > 0) jObject["const_t"] = buildTime;
 		Logger.Write($"BuyBuildingCommand: placed building id={BuildingID} at ({X},{Y}) buildTime={buildTime}s");
 		int[] array = new int[4] { 1000001, 1000002, 1000003, 1000004 };
 		if (BuildingID == 1000011)
@@ -166,14 +167,15 @@ internal class BuyBuildingCommand : Command
 			}
 		}
 		jArray2.Add(jObject);
-		int num3 = ((Buildings)CSVManager.Tables.GetWithGlobalID(BuildingID)).XpGain[0];
-		Device.Player.Avatar.AvatarExp += num3;
+		if (jObject["const_t"] != null)
+			BuildingConstruction.Track(Device, 500000000 + jArray2.Count - 1, jObject, buildTime, CommandEndValue, definition);
+		else if (definition.XpGain?.Length > 0)
+			Device.Player.Avatar.AvatarExp += definition.XpGain[0];
 		Console.WriteLine($"X  -> {X}");
 		Console.WriteLine($"Y  -> {Y}");
 		Console.WriteLine($"ID -> {BuildingID}");
 
-		// Persist + tick now so the new building's const_t starts ticking immediately.
-		Device.Player.homeBaseManager.ProcessAndSave();
+		BuildingConstruction.Save(Device, CommandEndValue);
 
 		// Live effect log — statue placements (from the sculptor: StorageIndex -1,
 		// from the storage shelf: StorageIndex >= 0) change the applied boosts.

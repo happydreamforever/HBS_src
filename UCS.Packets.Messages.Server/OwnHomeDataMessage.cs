@@ -52,6 +52,7 @@ internal class OwnHomeDataMessage : Message
 		EnsureHammermanTestPlayerEligibility();
 		EnsureTraderEligibility();
 		Device.Player.homeBaseManager.ProcessHomeBase();
+		BuildingConstruction.ResetClock(Device);
 		EnsureCoopRewardShip();
 		// The client addresses resource ships by load-order object id
 		// (509000000 + index, LogicCollectResourceShipCommand::execute 0x2af6c2),

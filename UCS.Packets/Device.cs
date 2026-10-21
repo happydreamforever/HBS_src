@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Net.Sockets;
 using UCS.Core;
 using UCS.Core.Network;
@@ -101,6 +102,8 @@ internal class Device
 	// -1 = no production timer known.
 	internal int    HomeClientUnixTime       = 0;
 	internal int    SculptorTimerEndSubtick  = -1;
+	internal Dictionary<int, UCS.Logic.Manager.BuildingConstruction.Clock> ConstructionClocks;
+	internal Dictionary<string, int> AppliedConstructionCommands;
 
 	// Clears the battle-scoped pending state. Called whenever a new fight is armed
 	// so a target can never inherit the previous one's flags.

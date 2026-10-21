@@ -1,0 +1,5675 @@
+{
+  "lib_sha256": "b21969f949d8f5318bc318186dc670ed1b999897be18b5a4f1fae8607995440e",
+  "codecs": [
+    {
+      "type": 500,
+      "payload": "0000001700000027000f425a00ffffffff000007d0",
+      "tick": 2000,
+      "native_class": "vtable for LogicBuyBuildingCommand"
+    },
+    {
+      "type": 502,
+      "payload": "1dcd6500010000103a",
+      "tick": 4154,
+      "native_class": "vtable for LogicUpgradeBuildingCommand"
+    },
+    {
+      "type": 504,
+      "payload": "1dcd65000000081e",
+      "tick": 2078,
+      "native_class": "vtable for LogicSpeedUpConstructionCommand"
+    },
+    {
+      "type": 594,
+      "payload": "01000001f61dcd6500000000006400000064",
+      "tick": 100,
+      "native_class": "vtable for LogicBuyResourceBundleCommand"
+    }
+  ],
+  "speedup": [
+    {
+      "total": 1,
+      "remaining": 0,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 1,
+      "remaining": 0,
+      "multiplier": 50,
+      "diamonds": 0
+    },
+    {
+      "total": 1,
+      "remaining": 0,
+      "multiplier": 100,
+      "diamonds": 0
+    },
+    {
+      "total": 1,
+      "remaining": 0,
+      "multiplier": 150,
+      "diamonds": 0
+    },
+    {
+      "total": 1,
+      "remaining": 1,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 1,
+      "remaining": 1,
+      "multiplier": 50,
+      "diamonds": 0
+    },
+    {
+      "total": 1,
+      "remaining": 1,
+      "multiplier": 100,
+      "diamonds": 1
+    },
+    {
+      "total": 1,
+      "remaining": 1,
+      "multiplier": 150,
+      "diamonds": 1
+    },
+    {
+      "total": 59,
+      "remaining": 0,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 59,
+      "remaining": 0,
+      "multiplier": 50,
+      "diamonds": 0
+    },
+    {
+      "total": 59,
+      "remaining": 0,
+      "multiplier": 100,
+      "diamonds": 0
+    },
+    {
+      "total": 59,
+      "remaining": 0,
+      "multiplier": 150,
+      "diamonds": 0
+    },
+    {
+      "total": 59,
+      "remaining": 1,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 59,
+      "remaining": 1,
+      "multiplier": 50,
+      "diamonds": 0
+    },
+    {
+      "total": 59,
+      "remaining": 1,
+      "multiplier": 100,
+      "diamonds": 1
+    },
+    {
+      "total": 59,
+      "remaining": 1,
+      "multiplier": 150,
+      "diamonds": 1
+    },
+    {
+      "total": 59,
+      "remaining": 29,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 59,
+      "remaining": 29,
+      "multiplier": 50,
+      "diamonds": 0
+    },
+    {
+      "total": 59,
+      "remaining": 29,
+      "multiplier": 100,
+      "diamonds": 1
+    },
+    {
+      "total": 59,
+      "remaining": 29,
+      "multiplier": 150,
+      "diamonds": 1
+    },
+    {
+      "total": 59,
+      "remaining": 58,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 59,
+      "remaining": 58,
+      "multiplier": 50,
+      "diamonds": 0
+    },
+    {
+      "total": 59,
+      "remaining": 58,
+      "multiplier": 100,
+      "diamonds": 1
+    },
+    {
+      "total": 59,
+      "remaining": 58,
+      "multiplier": 150,
+      "diamonds": 1
+    },
+    {
+      "total": 59,
+      "remaining": 59,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 59,
+      "remaining": 59,
+      "multiplier": 50,
+      "diamonds": 0
+    },
+    {
+      "total": 59,
+      "remaining": 59,
+      "multiplier": 100,
+      "diamonds": 1
+    },
+    {
+      "total": 59,
+      "remaining": 59,
+      "multiplier": 150,
+      "diamonds": 1
+    },
+    {
+      "total": 60,
+      "remaining": 0,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 60,
+      "remaining": 0,
+      "multiplier": 50,
+      "diamonds": 0
+    },
+    {
+      "total": 60,
+      "remaining": 0,
+      "multiplier": 100,
+      "diamonds": 0
+    },
+    {
+      "total": 60,
+      "remaining": 0,
+      "multiplier": 150,
+      "diamonds": 0
+    },
+    {
+      "total": 60,
+      "remaining": 1,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 60,
+      "remaining": 1,
+      "multiplier": 50,
+      "diamonds": 0
+    },
+    {
+      "total": 60,
+      "remaining": 1,
+      "multiplier": 100,
+      "diamonds": 1
+    },
+    {
+      "total": 60,
+      "remaining": 1,
+      "multiplier": 150,
+      "diamonds": 1
+    },
+    {
+      "total": 60,
+      "remaining": 30,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 60,
+      "remaining": 30,
+      "multiplier": 50,
+      "diamonds": 0
+    },
+    {
+      "total": 60,
+      "remaining": 30,
+      "multiplier": 100,
+      "diamonds": 1
+    },
+    {
+      "total": 60,
+      "remaining": 30,
+      "multiplier": 150,
+      "diamonds": 1
+    },
+    {
+      "total": 60,
+      "remaining": 59,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 60,
+      "remaining": 59,
+      "multiplier": 50,
+      "diamonds": 0
+    },
+    {
+      "total": 60,
+      "remaining": 59,
+      "multiplier": 100,
+      "diamonds": 1
+    },
+    {
+      "total": 60,
+      "remaining": 59,
+      "multiplier": 150,
+      "diamonds": 1
+    },
+    {
+      "total": 60,
+      "remaining": 60,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 60,
+      "remaining": 60,
+      "multiplier": 50,
+      "diamonds": 0
+    },
+    {
+      "total": 60,
+      "remaining": 60,
+      "multiplier": 100,
+      "diamonds": 1
+    },
+    {
+      "total": 60,
+      "remaining": 60,
+      "multiplier": 150,
+      "diamonds": 1
+    },
+    {
+      "total": 61,
+      "remaining": 0,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 61,
+      "remaining": 0,
+      "multiplier": 50,
+      "diamonds": 0
+    },
+    {
+      "total": 61,
+      "remaining": 0,
+      "multiplier": 100,
+      "diamonds": 0
+    },
+    {
+      "total": 61,
+      "remaining": 0,
+      "multiplier": 150,
+      "diamonds": 0
+    },
+    {
+      "total": 61,
+      "remaining": 1,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 61,
+      "remaining": 1,
+      "multiplier": 50,
+      "diamonds": 0
+    },
+    {
+      "total": 61,
+      "remaining": 1,
+      "multiplier": 100,
+      "diamonds": 1
+    },
+    {
+      "total": 61,
+      "remaining": 1,
+      "multiplier": 150,
+      "diamonds": 1
+    },
+    {
+      "total": 61,
+      "remaining": 30,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 61,
+      "remaining": 30,
+      "multiplier": 50,
+      "diamonds": 0
+    },
+    {
+      "total": 61,
+      "remaining": 30,
+      "multiplier": 100,
+      "diamonds": 1
+    },
+    {
+      "total": 61,
+      "remaining": 30,
+      "multiplier": 150,
+      "diamonds": 1
+    },
+    {
+      "total": 61,
+      "remaining": 60,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 61,
+      "remaining": 60,
+      "multiplier": 50,
+      "diamonds": 0
+    },
+    {
+      "total": 61,
+      "remaining": 60,
+      "multiplier": 100,
+      "diamonds": 1
+    },
+    {
+      "total": 61,
+      "remaining": 60,
+      "multiplier": 150,
+      "diamonds": 1
+    },
+    {
+      "total": 61,
+      "remaining": 61,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 61,
+      "remaining": 61,
+      "multiplier": 50,
+      "diamonds": 0
+    },
+    {
+      "total": 61,
+      "remaining": 61,
+      "multiplier": 100,
+      "diamonds": 1
+    },
+    {
+      "total": 61,
+      "remaining": 61,
+      "multiplier": 150,
+      "diamonds": 1
+    },
+    {
+      "total": 3600,
+      "remaining": 0,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 3600,
+      "remaining": 0,
+      "multiplier": 50,
+      "diamonds": 0
+    },
+    {
+      "total": 3600,
+      "remaining": 0,
+      "multiplier": 100,
+      "diamonds": 0
+    },
+    {
+      "total": 3600,
+      "remaining": 0,
+      "multiplier": 150,
+      "diamonds": 0
+    },
+    {
+      "total": 3600,
+      "remaining": 1,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 3600,
+      "remaining": 1,
+      "multiplier": 50,
+      "diamonds": 1
+    },
+    {
+      "total": 3600,
+      "remaining": 1,
+      "multiplier": 100,
+      "diamonds": 1
+    },
+    {
+      "total": 3600,
+      "remaining": 1,
+      "multiplier": 150,
+      "diamonds": 1
+    },
+    {
+      "total": 3600,
+      "remaining": 1800,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 3600,
+      "remaining": 1800,
+      "multiplier": 50,
+      "diamonds": 6
+    },
+    {
+      "total": 3600,
+      "remaining": 1800,
+      "multiplier": 100,
+      "diamonds": 12
+    },
+    {
+      "total": 3600,
+      "remaining": 1800,
+      "multiplier": 150,
+      "diamonds": 18
+    },
+    {
+      "total": 3600,
+      "remaining": 3599,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 3600,
+      "remaining": 3599,
+      "multiplier": 50,
+      "diamonds": 12
+    },
+    {
+      "total": 3600,
+      "remaining": 3599,
+      "multiplier": 100,
+      "diamonds": 24
+    },
+    {
+      "total": 3600,
+      "remaining": 3599,
+      "multiplier": 150,
+      "diamonds": 36
+    },
+    {
+      "total": 3600,
+      "remaining": 3600,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 3600,
+      "remaining": 3600,
+      "multiplier": 50,
+      "diamonds": 12
+    },
+    {
+      "total": 3600,
+      "remaining": 3600,
+      "multiplier": 100,
+      "diamonds": 24
+    },
+    {
+      "total": 3600,
+      "remaining": 3600,
+      "multiplier": 150,
+      "diamonds": 36
+    },
+    {
+      "total": 7200,
+      "remaining": 0,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 7200,
+      "remaining": 0,
+      "multiplier": 50,
+      "diamonds": 0
+    },
+    {
+      "total": 7200,
+      "remaining": 0,
+      "multiplier": 100,
+      "diamonds": 0
+    },
+    {
+      "total": 7200,
+      "remaining": 0,
+      "multiplier": 150,
+      "diamonds": 0
+    },
+    {
+      "total": 7200,
+      "remaining": 1,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 7200,
+      "remaining": 1,
+      "multiplier": 50,
+      "diamonds": 1
+    },
+    {
+      "total": 7200,
+      "remaining": 1,
+      "multiplier": 100,
+      "diamonds": 1
+    },
+    {
+      "total": 7200,
+      "remaining": 1,
+      "multiplier": 150,
+      "diamonds": 1
+    },
+    {
+      "total": 7200,
+      "remaining": 3600,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 7200,
+      "remaining": 3600,
+      "multiplier": 50,
+      "diamonds": 11
+    },
+    {
+      "total": 7200,
+      "remaining": 3600,
+      "multiplier": 100,
+      "diamonds": 21
+    },
+    {
+      "total": 7200,
+      "remaining": 3600,
+      "multiplier": 150,
+      "diamonds": 32
+    },
+    {
+      "total": 7200,
+      "remaining": 7199,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 7200,
+      "remaining": 7199,
+      "multiplier": 50,
+      "diamonds": 21
+    },
+    {
+      "total": 7200,
+      "remaining": 7199,
+      "multiplier": 100,
+      "diamonds": 42
+    },
+    {
+      "total": 7200,
+      "remaining": 7199,
+      "multiplier": 150,
+      "diamonds": 63
+    },
+    {
+      "total": 7200,
+      "remaining": 7200,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 7200,
+      "remaining": 7200,
+      "multiplier": 50,
+      "diamonds": 21
+    },
+    {
+      "total": 7200,
+      "remaining": 7200,
+      "multiplier": 100,
+      "diamonds": 42
+    },
+    {
+      "total": 7200,
+      "remaining": 7200,
+      "multiplier": 150,
+      "diamonds": 63
+    },
+    {
+      "total": 8100,
+      "remaining": 0,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 8100,
+      "remaining": 0,
+      "multiplier": 50,
+      "diamonds": 0
+    },
+    {
+      "total": 8100,
+      "remaining": 0,
+      "multiplier": 100,
+      "diamonds": 0
+    },
+    {
+      "total": 8100,
+      "remaining": 0,
+      "multiplier": 150,
+      "diamonds": 0
+    },
+    {
+      "total": 8100,
+      "remaining": 1,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 8100,
+      "remaining": 1,
+      "multiplier": 50,
+      "diamonds": 1
+    },
+    {
+      "total": 8100,
+      "remaining": 1,
+      "multiplier": 100,
+      "diamonds": 1
+    },
+    {
+      "total": 8100,
+      "remaining": 1,
+      "multiplier": 150,
+      "diamonds": 1
+    },
+    {
+      "total": 8100,
+      "remaining": 4050,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 8100,
+      "remaining": 4050,
+      "multiplier": 50,
+      "diamonds": 12
+    },
+    {
+      "total": 8100,
+      "remaining": 4050,
+      "multiplier": 100,
+      "diamonds": 23
+    },
+    {
+      "total": 8100,
+      "remaining": 4050,
+      "multiplier": 150,
+      "diamonds": 35
+    },
+    {
+      "total": 8100,
+      "remaining": 8099,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 8100,
+      "remaining": 8099,
+      "multiplier": 50,
+      "diamonds": 23
+    },
+    {
+      "total": 8100,
+      "remaining": 8099,
+      "multiplier": 100,
+      "diamonds": 46
+    },
+    {
+      "total": 8100,
+      "remaining": 8099,
+      "multiplier": 150,
+      "diamonds": 69
+    },
+    {
+      "total": 8100,
+      "remaining": 8100,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 8100,
+      "remaining": 8100,
+      "multiplier": 50,
+      "diamonds": 23
+    },
+    {
+      "total": 8100,
+      "remaining": 8100,
+      "multiplier": 100,
+      "diamonds": 46
+    },
+    {
+      "total": 8100,
+      "remaining": 8100,
+      "multiplier": 150,
+      "diamonds": 69
+    },
+    {
+      "total": 9900,
+      "remaining": 0,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 9900,
+      "remaining": 0,
+      "multiplier": 50,
+      "diamonds": 0
+    },
+    {
+      "total": 9900,
+      "remaining": 0,
+      "multiplier": 100,
+      "diamonds": 0
+    },
+    {
+      "total": 9900,
+      "remaining": 0,
+      "multiplier": 150,
+      "diamonds": 0
+    },
+    {
+      "total": 9900,
+      "remaining": 1,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 9900,
+      "remaining": 1,
+      "multiplier": 50,
+      "diamonds": 1
+    },
+    {
+      "total": 9900,
+      "remaining": 1,
+      "multiplier": 100,
+      "diamonds": 1
+    },
+    {
+      "total": 9900,
+      "remaining": 1,
+      "multiplier": 150,
+      "diamonds": 1
+    },
+    {
+      "total": 9900,
+      "remaining": 4950,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 9900,
+      "remaining": 4950,
+      "multiplier": 50,
+      "diamonds": 13
+    },
+    {
+      "total": 9900,
+      "remaining": 4950,
+      "multiplier": 100,
+      "diamonds": 27
+    },
+    {
+      "total": 9900,
+      "remaining": 4950,
+      "multiplier": 150,
+      "diamonds": 40
+    },
+    {
+      "total": 9900,
+      "remaining": 9899,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 9900,
+      "remaining": 9899,
+      "multiplier": 50,
+      "diamonds": 26
+    },
+    {
+      "total": 9900,
+      "remaining": 9899,
+      "multiplier": 100,
+      "diamonds": 53
+    },
+    {
+      "total": 9900,
+      "remaining": 9899,
+      "multiplier": 150,
+      "diamonds": 79
+    },
+    {
+      "total": 9900,
+      "remaining": 9900,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 9900,
+      "remaining": 9900,
+      "multiplier": 50,
+      "diamonds": 26
+    },
+    {
+      "total": 9900,
+      "remaining": 9900,
+      "multiplier": 100,
+      "diamonds": 53
+    },
+    {
+      "total": 9900,
+      "remaining": 9900,
+      "multiplier": 150,
+      "diamonds": 79
+    },
+    {
+      "total": 12600,
+      "remaining": 0,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 12600,
+      "remaining": 0,
+      "multiplier": 50,
+      "diamonds": 0
+    },
+    {
+      "total": 12600,
+      "remaining": 0,
+      "multiplier": 100,
+      "diamonds": 0
+    },
+    {
+      "total": 12600,
+      "remaining": 0,
+      "multiplier": 150,
+      "diamonds": 0
+    },
+    {
+      "total": 12600,
+      "remaining": 1,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 12600,
+      "remaining": 1,
+      "multiplier": 50,
+      "diamonds": 1
+    },
+    {
+      "total": 12600,
+      "remaining": 1,
+      "multiplier": 100,
+      "diamonds": 1
+    },
+    {
+      "total": 12600,
+      "remaining": 1,
+      "multiplier": 150,
+      "diamonds": 1
+    },
+    {
+      "total": 12600,
+      "remaining": 6300,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 12600,
+      "remaining": 6300,
+      "multiplier": 50,
+      "diamonds": 16
+    },
+    {
+      "total": 12600,
+      "remaining": 6300,
+      "multiplier": 100,
+      "diamonds": 32
+    },
+    {
+      "total": 12600,
+      "remaining": 6300,
+      "multiplier": 150,
+      "diamonds": 48
+    },
+    {
+      "total": 12600,
+      "remaining": 12599,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 12600,
+      "remaining": 12599,
+      "multiplier": 50,
+      "diamonds": 32
+    },
+    {
+      "total": 12600,
+      "remaining": 12599,
+      "multiplier": 100,
+      "diamonds": 64
+    },
+    {
+      "total": 12600,
+      "remaining": 12599,
+      "multiplier": 150,
+      "diamonds": 96
+    },
+    {
+      "total": 12600,
+      "remaining": 12600,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 12600,
+      "remaining": 12600,
+      "multiplier": 50,
+      "diamonds": 32
+    },
+    {
+      "total": 12600,
+      "remaining": 12600,
+      "multiplier": 100,
+      "diamonds": 64
+    },
+    {
+      "total": 12600,
+      "remaining": 12600,
+      "multiplier": 150,
+      "diamonds": 96
+    },
+    {
+      "total": 86400,
+      "remaining": 0,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 86400,
+      "remaining": 0,
+      "multiplier": 50,
+      "diamonds": 0
+    },
+    {
+      "total": 86400,
+      "remaining": 0,
+      "multiplier": 100,
+      "diamonds": 0
+    },
+    {
+      "total": 86400,
+      "remaining": 0,
+      "multiplier": 150,
+      "diamonds": 0
+    },
+    {
+      "total": 86400,
+      "remaining": 1,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 86400,
+      "remaining": 1,
+      "multiplier": 50,
+      "diamonds": 1
+    },
+    {
+      "total": 86400,
+      "remaining": 1,
+      "multiplier": 100,
+      "diamonds": 1
+    },
+    {
+      "total": 86400,
+      "remaining": 1,
+      "multiplier": 150,
+      "diamonds": 1
+    },
+    {
+      "total": 86400,
+      "remaining": 43200,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 86400,
+      "remaining": 43200,
+      "multiplier": 50,
+      "diamonds": 69
+    },
+    {
+      "total": 86400,
+      "remaining": 43200,
+      "multiplier": 100,
+      "diamonds": 137
+    },
+    {
+      "total": 86400,
+      "remaining": 43200,
+      "multiplier": 150,
+      "diamonds": 206
+    },
+    {
+      "total": 86400,
+      "remaining": 86399,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 86400,
+      "remaining": 86399,
+      "multiplier": 50,
+      "diamonds": 137
+    },
+    {
+      "total": 86400,
+      "remaining": 86399,
+      "multiplier": 100,
+      "diamonds": 274
+    },
+    {
+      "total": 86400,
+      "remaining": 86399,
+      "multiplier": 150,
+      "diamonds": 411
+    },
+    {
+      "total": 86400,
+      "remaining": 86400,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 86400,
+      "remaining": 86400,
+      "multiplier": 50,
+      "diamonds": 137
+    },
+    {
+      "total": 86400,
+      "remaining": 86400,
+      "multiplier": 100,
+      "diamonds": 274
+    },
+    {
+      "total": 86400,
+      "remaining": 86400,
+      "multiplier": 150,
+      "diamonds": 411
+    },
+    {
+      "total": 172800,
+      "remaining": 0,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 172800,
+      "remaining": 0,
+      "multiplier": 50,
+      "diamonds": 0
+    },
+    {
+      "total": 172800,
+      "remaining": 0,
+      "multiplier": 100,
+      "diamonds": 0
+    },
+    {
+      "total": 172800,
+      "remaining": 0,
+      "multiplier": 150,
+      "diamonds": 0
+    },
+    {
+      "total": 172800,
+      "remaining": 1,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 172800,
+      "remaining": 1,
+      "multiplier": 50,
+      "diamonds": 1
+    },
+    {
+      "total": 172800,
+      "remaining": 1,
+      "multiplier": 100,
+      "diamonds": 1
+    },
+    {
+      "total": 172800,
+      "remaining": 1,
+      "multiplier": 150,
+      "diamonds": 1
+    },
+    {
+      "total": 172800,
+      "remaining": 86400,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 172800,
+      "remaining": 86400,
+      "multiplier": 50,
+      "diamonds": 115
+    },
+    {
+      "total": 172800,
+      "remaining": 86400,
+      "multiplier": 100,
+      "diamonds": 231
+    },
+    {
+      "total": 172800,
+      "remaining": 86400,
+      "multiplier": 150,
+      "diamonds": 346
+    },
+    {
+      "total": 172800,
+      "remaining": 172799,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 172800,
+      "remaining": 172799,
+      "multiplier": 50,
+      "diamonds": 230
+    },
+    {
+      "total": 172800,
+      "remaining": 172799,
+      "multiplier": 100,
+      "diamonds": 461
+    },
+    {
+      "total": 172800,
+      "remaining": 172799,
+      "multiplier": 150,
+      "diamonds": 691
+    },
+    {
+      "total": 172800,
+      "remaining": 172800,
+      "multiplier": 0,
+      "diamonds": 0
+    },
+    {
+      "total": 172800,
+      "remaining": 172800,
+      "multiplier": 50,
+      "diamonds": 230
+    },
+    {
+      "total": 172800,
+      "remaining": 172800,
+      "multiplier": 100,
+      "diamonds": 461
+    },
+    {
+      "total": 172800,
+      "remaining": 172800,
+      "multiplier": 150,
+      "diamonds": 691
+    }
+  ],
+  "resources": [
+    {
+      "resource": 3000001,
+      "missing": 0,
+      "required": 1,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 0,
+      "required": 1,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 0,
+      "required": 1,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 0,
+      "required": 1,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 1,
+      "required": 1,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 1,
+      "required": 1,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 1,
+      "required": 1,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 1,
+      "required": 1,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 1,
+      "required": 2,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 1,
+      "required": 2,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 1,
+      "required": 2,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 1,
+      "required": 2,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 2,
+      "required": 2,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 2,
+      "required": 2,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 2,
+      "required": 2,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 2,
+      "required": 2,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 1,
+      "required": 99,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 1,
+      "required": 99,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 1,
+      "required": 99,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 1,
+      "required": 99,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 33,
+      "required": 99,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 33,
+      "required": 99,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 33,
+      "required": 99,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 33,
+      "required": 99,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 98,
+      "required": 99,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 98,
+      "required": 99,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 98,
+      "required": 99,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 98,
+      "required": 99,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 99,
+      "required": 99,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 99,
+      "required": 99,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 99,
+      "required": 99,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 99,
+      "required": 99,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 1,
+      "required": 1000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 1,
+      "required": 1000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 1,
+      "required": 1000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 1,
+      "required": 1000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 4,
+      "required": 1000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 4,
+      "required": 1000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 4,
+      "required": 1000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 4,
+      "required": 1000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 333,
+      "required": 1000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 333,
+      "required": 1000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 333,
+      "required": 1000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 333,
+      "required": 1000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 999,
+      "required": 1000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 999,
+      "required": 1000,
+      "diamonds": 4
+    },
+    {
+      "resource": 3000003,
+      "missing": 999,
+      "required": 1000,
+      "diamonds": 4
+    },
+    {
+      "resource": 3000004,
+      "missing": 999,
+      "required": 1000,
+      "diamonds": 4
+    },
+    {
+      "resource": 3000001,
+      "missing": 1000,
+      "required": 1000,
+      "diamonds": 2
+    },
+    {
+      "resource": 3000002,
+      "missing": 1000,
+      "required": 1000,
+      "diamonds": 5
+    },
+    {
+      "resource": 3000003,
+      "missing": 1000,
+      "required": 1000,
+      "diamonds": 5
+    },
+    {
+      "resource": 3000004,
+      "missing": 1000,
+      "required": 1000,
+      "diamonds": 5
+    },
+    {
+      "resource": 3000001,
+      "missing": 1,
+      "required": 2030,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 1,
+      "required": 2030,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 1,
+      "required": 2030,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 1,
+      "required": 2030,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 9,
+      "required": 2030,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 9,
+      "required": 2030,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 9,
+      "required": 2030,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 9,
+      "required": 2030,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 676,
+      "required": 2030,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 676,
+      "required": 2030,
+      "diamonds": 2
+    },
+    {
+      "resource": 3000003,
+      "missing": 676,
+      "required": 2030,
+      "diamonds": 2
+    },
+    {
+      "resource": 3000004,
+      "missing": 676,
+      "required": 2030,
+      "diamonds": 2
+    },
+    {
+      "resource": 3000001,
+      "missing": 2029,
+      "required": 2030,
+      "diamonds": 3
+    },
+    {
+      "resource": 3000002,
+      "missing": 2029,
+      "required": 2030,
+      "diamonds": 8
+    },
+    {
+      "resource": 3000003,
+      "missing": 2029,
+      "required": 2030,
+      "diamonds": 8
+    },
+    {
+      "resource": 3000004,
+      "missing": 2029,
+      "required": 2030,
+      "diamonds": 8
+    },
+    {
+      "resource": 3000001,
+      "missing": 2030,
+      "required": 2030,
+      "diamonds": 4
+    },
+    {
+      "resource": 3000002,
+      "missing": 2030,
+      "required": 2030,
+      "diamonds": 9
+    },
+    {
+      "resource": 3000003,
+      "missing": 2030,
+      "required": 2030,
+      "diamonds": 9
+    },
+    {
+      "resource": 3000004,
+      "missing": 2030,
+      "required": 2030,
+      "diamonds": 9
+    },
+    {
+      "resource": 3000001,
+      "missing": 1,
+      "required": 2320,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 1,
+      "required": 2320,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 1,
+      "required": 2320,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 1,
+      "required": 2320,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 10,
+      "required": 2320,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 10,
+      "required": 2320,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 10,
+      "required": 2320,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 10,
+      "required": 2320,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 773,
+      "required": 2320,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 773,
+      "required": 2320,
+      "diamonds": 3
+    },
+    {
+      "resource": 3000003,
+      "missing": 773,
+      "required": 2320,
+      "diamonds": 3
+    },
+    {
+      "resource": 3000004,
+      "missing": 773,
+      "required": 2320,
+      "diamonds": 3
+    },
+    {
+      "resource": 3000001,
+      "missing": 2319,
+      "required": 2320,
+      "diamonds": 4
+    },
+    {
+      "resource": 3000002,
+      "missing": 2319,
+      "required": 2320,
+      "diamonds": 9
+    },
+    {
+      "resource": 3000003,
+      "missing": 2319,
+      "required": 2320,
+      "diamonds": 9
+    },
+    {
+      "resource": 3000004,
+      "missing": 2319,
+      "required": 2320,
+      "diamonds": 9
+    },
+    {
+      "resource": 3000001,
+      "missing": 2320,
+      "required": 2320,
+      "diamonds": 5
+    },
+    {
+      "resource": 3000002,
+      "missing": 2320,
+      "required": 2320,
+      "diamonds": 10
+    },
+    {
+      "resource": 3000003,
+      "missing": 2320,
+      "required": 2320,
+      "diamonds": 10
+    },
+    {
+      "resource": 3000004,
+      "missing": 2320,
+      "required": 2320,
+      "diamonds": 10
+    },
+    {
+      "resource": 3000001,
+      "missing": 1,
+      "required": 3900,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 1,
+      "required": 3900,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 1,
+      "required": 3900,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 1,
+      "required": 3900,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 18,
+      "required": 3900,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 18,
+      "required": 3900,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 18,
+      "required": 3900,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 18,
+      "required": 3900,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 1300,
+      "required": 3900,
+      "diamonds": 2
+    },
+    {
+      "resource": 3000002,
+      "missing": 1300,
+      "required": 3900,
+      "diamonds": 4
+    },
+    {
+      "resource": 3000003,
+      "missing": 1300,
+      "required": 3900,
+      "diamonds": 4
+    },
+    {
+      "resource": 3000004,
+      "missing": 1300,
+      "required": 3900,
+      "diamonds": 4
+    },
+    {
+      "resource": 3000001,
+      "missing": 3899,
+      "required": 3900,
+      "diamonds": 6
+    },
+    {
+      "resource": 3000002,
+      "missing": 3899,
+      "required": 3900,
+      "diamonds": 14
+    },
+    {
+      "resource": 3000003,
+      "missing": 3899,
+      "required": 3900,
+      "diamonds": 14
+    },
+    {
+      "resource": 3000004,
+      "missing": 3899,
+      "required": 3900,
+      "diamonds": 14
+    },
+    {
+      "resource": 3000001,
+      "missing": 3900,
+      "required": 3900,
+      "diamonds": 7
+    },
+    {
+      "resource": 3000002,
+      "missing": 3900,
+      "required": 3900,
+      "diamonds": 15
+    },
+    {
+      "resource": 3000003,
+      "missing": 3900,
+      "required": 3900,
+      "diamonds": 15
+    },
+    {
+      "resource": 3000004,
+      "missing": 3900,
+      "required": 3900,
+      "diamonds": 15
+    },
+    {
+      "resource": 3000001,
+      "missing": 1,
+      "required": 7100,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 1,
+      "required": 7100,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 1,
+      "required": 7100,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 1,
+      "required": 7100,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 34,
+      "required": 7100,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 34,
+      "required": 7100,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 34,
+      "required": 7100,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 34,
+      "required": 7100,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 2366,
+      "required": 7100,
+      "diamonds": 3
+    },
+    {
+      "resource": 3000002,
+      "missing": 2366,
+      "required": 7100,
+      "diamonds": 7
+    },
+    {
+      "resource": 3000003,
+      "missing": 2366,
+      "required": 7100,
+      "diamonds": 7
+    },
+    {
+      "resource": 3000004,
+      "missing": 2366,
+      "required": 7100,
+      "diamonds": 7
+    },
+    {
+      "resource": 3000001,
+      "missing": 7099,
+      "required": 7100,
+      "diamonds": 10
+    },
+    {
+      "resource": 3000002,
+      "missing": 7099,
+      "required": 7100,
+      "diamonds": 22
+    },
+    {
+      "resource": 3000003,
+      "missing": 7099,
+      "required": 7100,
+      "diamonds": 22
+    },
+    {
+      "resource": 3000004,
+      "missing": 7099,
+      "required": 7100,
+      "diamonds": 22
+    },
+    {
+      "resource": 3000001,
+      "missing": 7100,
+      "required": 7100,
+      "diamonds": 11
+    },
+    {
+      "resource": 3000002,
+      "missing": 7100,
+      "required": 7100,
+      "diamonds": 23
+    },
+    {
+      "resource": 3000003,
+      "missing": 7100,
+      "required": 7100,
+      "diamonds": 23
+    },
+    {
+      "resource": 3000004,
+      "missing": 7100,
+      "required": 7100,
+      "diamonds": 23
+    },
+    {
+      "resource": 3000001,
+      "missing": 1,
+      "required": 11600,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 1,
+      "required": 11600,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 1,
+      "required": 11600,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 1,
+      "required": 11600,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 57,
+      "required": 11600,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 57,
+      "required": 11600,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 57,
+      "required": 11600,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 57,
+      "required": 11600,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 3866,
+      "required": 11600,
+      "diamonds": 5
+    },
+    {
+      "resource": 3000002,
+      "missing": 3866,
+      "required": 11600,
+      "diamonds": 10
+    },
+    {
+      "resource": 3000003,
+      "missing": 3866,
+      "required": 11600,
+      "diamonds": 10
+    },
+    {
+      "resource": 3000004,
+      "missing": 3866,
+      "required": 11600,
+      "diamonds": 10
+    },
+    {
+      "resource": 3000001,
+      "missing": 11599,
+      "required": 11600,
+      "diamonds": 15
+    },
+    {
+      "resource": 3000002,
+      "missing": 11599,
+      "required": 11600,
+      "diamonds": 31
+    },
+    {
+      "resource": 3000003,
+      "missing": 11599,
+      "required": 11600,
+      "diamonds": 31
+    },
+    {
+      "resource": 3000004,
+      "missing": 11599,
+      "required": 11600,
+      "diamonds": 31
+    },
+    {
+      "resource": 3000001,
+      "missing": 11600,
+      "required": 11600,
+      "diamonds": 16
+    },
+    {
+      "resource": 3000002,
+      "missing": 11600,
+      "required": 11600,
+      "diamonds": 32
+    },
+    {
+      "resource": 3000003,
+      "missing": 11600,
+      "required": 11600,
+      "diamonds": 32
+    },
+    {
+      "resource": 3000004,
+      "missing": 11600,
+      "required": 11600,
+      "diamonds": 32
+    },
+    {
+      "resource": 3000001,
+      "missing": 1,
+      "required": 13200,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 1,
+      "required": 13200,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 1,
+      "required": 13200,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 1,
+      "required": 13200,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 65,
+      "required": 13200,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 65,
+      "required": 13200,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 65,
+      "required": 13200,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 65,
+      "required": 13200,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 4400,
+      "required": 13200,
+      "diamonds": 5
+    },
+    {
+      "resource": 3000002,
+      "missing": 4400,
+      "required": 13200,
+      "diamonds": 11
+    },
+    {
+      "resource": 3000003,
+      "missing": 4400,
+      "required": 13200,
+      "diamonds": 11
+    },
+    {
+      "resource": 3000004,
+      "missing": 4400,
+      "required": 13200,
+      "diamonds": 11
+    },
+    {
+      "resource": 3000001,
+      "missing": 13199,
+      "required": 13200,
+      "diamonds": 17
+    },
+    {
+      "resource": 3000002,
+      "missing": 13199,
+      "required": 13200,
+      "diamonds": 35
+    },
+    {
+      "resource": 3000003,
+      "missing": 13199,
+      "required": 13200,
+      "diamonds": 35
+    },
+    {
+      "resource": 3000004,
+      "missing": 13199,
+      "required": 13200,
+      "diamonds": 35
+    },
+    {
+      "resource": 3000001,
+      "missing": 13200,
+      "required": 13200,
+      "diamonds": 18
+    },
+    {
+      "resource": 3000002,
+      "missing": 13200,
+      "required": 13200,
+      "diamonds": 36
+    },
+    {
+      "resource": 3000003,
+      "missing": 13200,
+      "required": 13200,
+      "diamonds": 36
+    },
+    {
+      "resource": 3000004,
+      "missing": 13200,
+      "required": 13200,
+      "diamonds": 36
+    },
+    {
+      "resource": 3000001,
+      "missing": 1,
+      "required": 19600,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 1,
+      "required": 19600,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 1,
+      "required": 19600,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 1,
+      "required": 19600,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 97,
+      "required": 19600,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 97,
+      "required": 19600,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 97,
+      "required": 19600,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 97,
+      "required": 19600,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 6533,
+      "required": 19600,
+      "diamonds": 7
+    },
+    {
+      "resource": 3000002,
+      "missing": 6533,
+      "required": 19600,
+      "diamonds": 15
+    },
+    {
+      "resource": 3000003,
+      "missing": 6533,
+      "required": 19600,
+      "diamonds": 15
+    },
+    {
+      "resource": 3000004,
+      "missing": 6533,
+      "required": 19600,
+      "diamonds": 15
+    },
+    {
+      "resource": 3000001,
+      "missing": 19599,
+      "required": 19600,
+      "diamonds": 23
+    },
+    {
+      "resource": 3000002,
+      "missing": 19599,
+      "required": 19600,
+      "diamonds": 47
+    },
+    {
+      "resource": 3000003,
+      "missing": 19599,
+      "required": 19600,
+      "diamonds": 47
+    },
+    {
+      "resource": 3000004,
+      "missing": 19599,
+      "required": 19600,
+      "diamonds": 47
+    },
+    {
+      "resource": 3000001,
+      "missing": 19600,
+      "required": 19600,
+      "diamonds": 24
+    },
+    {
+      "resource": 3000002,
+      "missing": 19600,
+      "required": 19600,
+      "diamonds": 48
+    },
+    {
+      "resource": 3000003,
+      "missing": 19600,
+      "required": 19600,
+      "diamonds": 48
+    },
+    {
+      "resource": 3000004,
+      "missing": 19600,
+      "required": 19600,
+      "diamonds": 48
+    },
+    {
+      "resource": 3000001,
+      "missing": 1,
+      "required": 32000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 1,
+      "required": 32000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 1,
+      "required": 32000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 1,
+      "required": 32000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 159,
+      "required": 32000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 159,
+      "required": 32000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 159,
+      "required": 32000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 159,
+      "required": 32000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 10666,
+      "required": 32000,
+      "diamonds": 11
+    },
+    {
+      "resource": 3000002,
+      "missing": 10666,
+      "required": 32000,
+      "diamonds": 22
+    },
+    {
+      "resource": 3000003,
+      "missing": 10666,
+      "required": 32000,
+      "diamonds": 22
+    },
+    {
+      "resource": 3000004,
+      "missing": 10666,
+      "required": 32000,
+      "diamonds": 22
+    },
+    {
+      "resource": 3000001,
+      "missing": 31999,
+      "required": 32000,
+      "diamonds": 33
+    },
+    {
+      "resource": 3000002,
+      "missing": 31999,
+      "required": 32000,
+      "diamonds": 68
+    },
+    {
+      "resource": 3000003,
+      "missing": 31999,
+      "required": 32000,
+      "diamonds": 68
+    },
+    {
+      "resource": 3000004,
+      "missing": 31999,
+      "required": 32000,
+      "diamonds": 68
+    },
+    {
+      "resource": 3000001,
+      "missing": 32000,
+      "required": 32000,
+      "diamonds": 34
+    },
+    {
+      "resource": 3000002,
+      "missing": 32000,
+      "required": 32000,
+      "diamonds": 69
+    },
+    {
+      "resource": 3000003,
+      "missing": 32000,
+      "required": 32000,
+      "diamonds": 69
+    },
+    {
+      "resource": 3000004,
+      "missing": 32000,
+      "required": 32000,
+      "diamonds": 69
+    },
+    {
+      "resource": 3000001,
+      "missing": 1,
+      "required": 99999,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 1,
+      "required": 99999,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 1,
+      "required": 99999,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 1,
+      "required": 99999,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 498,
+      "required": 99999,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 498,
+      "required": 99999,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 498,
+      "required": 99999,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 498,
+      "required": 99999,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 33333,
+      "required": 99999,
+      "diamonds": 26
+    },
+    {
+      "resource": 3000002,
+      "missing": 33333,
+      "required": 99999,
+      "diamonds": 53
+    },
+    {
+      "resource": 3000003,
+      "missing": 33333,
+      "required": 99999,
+      "diamonds": 53
+    },
+    {
+      "resource": 3000004,
+      "missing": 33333,
+      "required": 99999,
+      "diamonds": 53
+    },
+    {
+      "resource": 3000001,
+      "missing": 99998,
+      "required": 99999,
+      "diamonds": 80
+    },
+    {
+      "resource": 3000002,
+      "missing": 99998,
+      "required": 99999,
+      "diamonds": 162
+    },
+    {
+      "resource": 3000003,
+      "missing": 99998,
+      "required": 99999,
+      "diamonds": 162
+    },
+    {
+      "resource": 3000004,
+      "missing": 99998,
+      "required": 99999,
+      "diamonds": 162
+    },
+    {
+      "resource": 3000001,
+      "missing": 99999,
+      "required": 99999,
+      "diamonds": 81
+    },
+    {
+      "resource": 3000002,
+      "missing": 99999,
+      "required": 99999,
+      "diamonds": 163
+    },
+    {
+      "resource": 3000003,
+      "missing": 99999,
+      "required": 99999,
+      "diamonds": 163
+    },
+    {
+      "resource": 3000004,
+      "missing": 99999,
+      "required": 99999,
+      "diamonds": 163
+    },
+    {
+      "resource": 3000001,
+      "missing": 1,
+      "required": 100000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 1,
+      "required": 100000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 1,
+      "required": 100000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 1,
+      "required": 100000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 499,
+      "required": 100000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 499,
+      "required": 100000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 499,
+      "required": 100000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 499,
+      "required": 100000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 33333,
+      "required": 100000,
+      "diamonds": 26
+    },
+    {
+      "resource": 3000002,
+      "missing": 33333,
+      "required": 100000,
+      "diamonds": 53
+    },
+    {
+      "resource": 3000003,
+      "missing": 33333,
+      "required": 100000,
+      "diamonds": 53
+    },
+    {
+      "resource": 3000004,
+      "missing": 33333,
+      "required": 100000,
+      "diamonds": 53
+    },
+    {
+      "resource": 3000001,
+      "missing": 99999,
+      "required": 100000,
+      "diamonds": 80
+    },
+    {
+      "resource": 3000002,
+      "missing": 99999,
+      "required": 100000,
+      "diamonds": 162
+    },
+    {
+      "resource": 3000003,
+      "missing": 99999,
+      "required": 100000,
+      "diamonds": 162
+    },
+    {
+      "resource": 3000004,
+      "missing": 99999,
+      "required": 100000,
+      "diamonds": 162
+    },
+    {
+      "resource": 3000001,
+      "missing": 100000,
+      "required": 100000,
+      "diamonds": 81
+    },
+    {
+      "resource": 3000002,
+      "missing": 100000,
+      "required": 100000,
+      "diamonds": 163
+    },
+    {
+      "resource": 3000003,
+      "missing": 100000,
+      "required": 100000,
+      "diamonds": 163
+    },
+    {
+      "resource": 3000004,
+      "missing": 100000,
+      "required": 100000,
+      "diamonds": 163
+    },
+    {
+      "resource": 3000001,
+      "missing": 1,
+      "required": 100001,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 1,
+      "required": 100001,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 1,
+      "required": 100001,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 1,
+      "required": 100001,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 499,
+      "required": 100001,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 499,
+      "required": 100001,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 499,
+      "required": 100001,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 499,
+      "required": 100001,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 33333,
+      "required": 100001,
+      "diamonds": 26
+    },
+    {
+      "resource": 3000002,
+      "missing": 33333,
+      "required": 100001,
+      "diamonds": 53
+    },
+    {
+      "resource": 3000003,
+      "missing": 33333,
+      "required": 100001,
+      "diamonds": 53
+    },
+    {
+      "resource": 3000004,
+      "missing": 33333,
+      "required": 100001,
+      "diamonds": 53
+    },
+    {
+      "resource": 3000001,
+      "missing": 100000,
+      "required": 100001,
+      "diamonds": 80
+    },
+    {
+      "resource": 3000002,
+      "missing": 100000,
+      "required": 100001,
+      "diamonds": 162
+    },
+    {
+      "resource": 3000003,
+      "missing": 100000,
+      "required": 100001,
+      "diamonds": 162
+    },
+    {
+      "resource": 3000004,
+      "missing": 100000,
+      "required": 100001,
+      "diamonds": 162
+    },
+    {
+      "resource": 3000001,
+      "missing": 100001,
+      "required": 100001,
+      "diamonds": 81
+    },
+    {
+      "resource": 3000002,
+      "missing": 100001,
+      "required": 100001,
+      "diamonds": 163
+    },
+    {
+      "resource": 3000003,
+      "missing": 100001,
+      "required": 100001,
+      "diamonds": 163
+    },
+    {
+      "resource": 3000004,
+      "missing": 100001,
+      "required": 100001,
+      "diamonds": 163
+    },
+    {
+      "resource": 3000001,
+      "missing": 1,
+      "required": 1000000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 1,
+      "required": 1000000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 1,
+      "required": 1000000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 1,
+      "required": 1000000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 4999,
+      "required": 1000000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 4999,
+      "required": 1000000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 4999,
+      "required": 1000000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 4999,
+      "required": 1000000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 333333,
+      "required": 1000000,
+      "diamonds": 124
+    },
+    {
+      "resource": 3000002,
+      "missing": 333333,
+      "required": 1000000,
+      "diamonds": 249
+    },
+    {
+      "resource": 3000003,
+      "missing": 333333,
+      "required": 1000000,
+      "diamonds": 249
+    },
+    {
+      "resource": 3000004,
+      "missing": 333333,
+      "required": 1000000,
+      "diamonds": 249
+    },
+    {
+      "resource": 3000001,
+      "missing": 999999,
+      "required": 1000000,
+      "diamonds": 376
+    },
+    {
+      "resource": 3000002,
+      "missing": 999999,
+      "required": 1000000,
+      "diamonds": 752
+    },
+    {
+      "resource": 3000003,
+      "missing": 999999,
+      "required": 1000000,
+      "diamonds": 752
+    },
+    {
+      "resource": 3000004,
+      "missing": 999999,
+      "required": 1000000,
+      "diamonds": 752
+    },
+    {
+      "resource": 3000001,
+      "missing": 1000000,
+      "required": 1000000,
+      "diamonds": 378
+    },
+    {
+      "resource": 3000002,
+      "missing": 1000000,
+      "required": 1000000,
+      "diamonds": 756
+    },
+    {
+      "resource": 3000003,
+      "missing": 1000000,
+      "required": 1000000,
+      "diamonds": 756
+    },
+    {
+      "resource": 3000004,
+      "missing": 1000000,
+      "required": 1000000,
+      "diamonds": 756
+    },
+    {
+      "resource": 3000001,
+      "missing": 1,
+      "required": 1000001,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 1,
+      "required": 1000001,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 1,
+      "required": 1000001,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 1,
+      "required": 1000001,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 4999,
+      "required": 1000001,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 4999,
+      "required": 1000001,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 4999,
+      "required": 1000001,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 4999,
+      "required": 1000001,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 333333,
+      "required": 1000001,
+      "diamonds": 124
+    },
+    {
+      "resource": 3000002,
+      "missing": 333333,
+      "required": 1000001,
+      "diamonds": 249
+    },
+    {
+      "resource": 3000003,
+      "missing": 333333,
+      "required": 1000001,
+      "diamonds": 249
+    },
+    {
+      "resource": 3000004,
+      "missing": 333333,
+      "required": 1000001,
+      "diamonds": 249
+    },
+    {
+      "resource": 3000001,
+      "missing": 1000000,
+      "required": 1000001,
+      "diamonds": 376
+    },
+    {
+      "resource": 3000002,
+      "missing": 1000000,
+      "required": 1000001,
+      "diamonds": 752
+    },
+    {
+      "resource": 3000003,
+      "missing": 1000000,
+      "required": 1000001,
+      "diamonds": 752
+    },
+    {
+      "resource": 3000004,
+      "missing": 1000000,
+      "required": 1000001,
+      "diamonds": 752
+    },
+    {
+      "resource": 3000001,
+      "missing": 1000001,
+      "required": 1000001,
+      "diamonds": 378
+    },
+    {
+      "resource": 3000002,
+      "missing": 1000001,
+      "required": 1000001,
+      "diamonds": 756
+    },
+    {
+      "resource": 3000003,
+      "missing": 1000001,
+      "required": 1000001,
+      "diamonds": 756
+    },
+    {
+      "resource": 3000004,
+      "missing": 1000001,
+      "required": 1000001,
+      "diamonds": 756
+    },
+    {
+      "resource": 3000001,
+      "missing": 1,
+      "required": 10000000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 1,
+      "required": 10000000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 1,
+      "required": 10000000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 1,
+      "required": 10000000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 49999,
+      "required": 10000000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 49999,
+      "required": 10000000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 49999,
+      "required": 10000000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 49999,
+      "required": 10000000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 3333333,
+      "required": 10000000,
+      "diamonds": 674
+    },
+    {
+      "resource": 3000002,
+      "missing": 3333333,
+      "required": 10000000,
+      "diamonds": 1349
+    },
+    {
+      "resource": 3000003,
+      "missing": 3333333,
+      "required": 10000000,
+      "diamonds": 1349
+    },
+    {
+      "resource": 3000004,
+      "missing": 3333333,
+      "required": 10000000,
+      "diamonds": 1349
+    },
+    {
+      "resource": 3000001,
+      "missing": 9999999,
+      "required": 10000000,
+      "diamonds": 2033
+    },
+    {
+      "resource": 3000002,
+      "missing": 9999999,
+      "required": 10000000,
+      "diamonds": 4067
+    },
+    {
+      "resource": 3000003,
+      "missing": 9999999,
+      "required": 10000000,
+      "diamonds": 4067
+    },
+    {
+      "resource": 3000004,
+      "missing": 9999999,
+      "required": 10000000,
+      "diamonds": 4067
+    },
+    {
+      "resource": 3000001,
+      "missing": 10000000,
+      "required": 10000000,
+      "diamonds": 2044
+    },
+    {
+      "resource": 3000002,
+      "missing": 10000000,
+      "required": 10000000,
+      "diamonds": 4088
+    },
+    {
+      "resource": 3000003,
+      "missing": 10000000,
+      "required": 10000000,
+      "diamonds": 4088
+    },
+    {
+      "resource": 3000004,
+      "missing": 10000000,
+      "required": 10000000,
+      "diamonds": 4088
+    },
+    {
+      "resource": 3000001,
+      "missing": 1,
+      "required": 10000001,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 1,
+      "required": 10000001,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 1,
+      "required": 10000001,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 1,
+      "required": 10000001,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 49999,
+      "required": 10000001,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 49999,
+      "required": 10000001,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 49999,
+      "required": 10000001,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 49999,
+      "required": 10000001,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 3333333,
+      "required": 10000001,
+      "diamonds": 674
+    },
+    {
+      "resource": 3000002,
+      "missing": 3333333,
+      "required": 10000001,
+      "diamonds": 1349
+    },
+    {
+      "resource": 3000003,
+      "missing": 3333333,
+      "required": 10000001,
+      "diamonds": 1349
+    },
+    {
+      "resource": 3000004,
+      "missing": 3333333,
+      "required": 10000001,
+      "diamonds": 1349
+    },
+    {
+      "resource": 3000001,
+      "missing": 10000000,
+      "required": 10000001,
+      "diamonds": 2044
+    },
+    {
+      "resource": 3000002,
+      "missing": 10000000,
+      "required": 10000001,
+      "diamonds": 4088
+    },
+    {
+      "resource": 3000003,
+      "missing": 10000000,
+      "required": 10000001,
+      "diamonds": 4088
+    },
+    {
+      "resource": 3000004,
+      "missing": 10000000,
+      "required": 10000001,
+      "diamonds": 4088
+    },
+    {
+      "resource": 3000001,
+      "missing": 10000001,
+      "required": 10000001,
+      "diamonds": 2044
+    },
+    {
+      "resource": 3000002,
+      "missing": 10000001,
+      "required": 10000001,
+      "diamonds": 4088
+    },
+    {
+      "resource": 3000003,
+      "missing": 10000001,
+      "required": 10000001,
+      "diamonds": 4088
+    },
+    {
+      "resource": 3000004,
+      "missing": 10000001,
+      "required": 10000001,
+      "diamonds": 4088
+    },
+    {
+      "resource": 3000001,
+      "missing": 1,
+      "required": 100000000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 1,
+      "required": 100000000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 1,
+      "required": 100000000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 1,
+      "required": 100000000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 499999,
+      "required": 100000000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000002,
+      "missing": 499999,
+      "required": 100000000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000003,
+      "missing": 499999,
+      "required": 100000000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000004,
+      "missing": 499999,
+      "required": 100000000,
+      "diamonds": 1
+    },
+    {
+      "resource": 3000001,
+      "missing": 33333333,
+      "required": 100000000,
+      "diamonds": 3771
+    },
+    {
+      "resource": 3000002,
+      "missing": 33333333,
+      "required": 100000000,
+      "diamonds": 7542
+    },
+    {
+      "resource": 3000003,
+      "missing": 33333333,
+      "required": 100000000,
+      "diamonds": 7542
+    },
+    {
+      "resource": 3000004,
+      "missing": 33333333,
+      "required": 100000000,
+      "diamonds": 7542
+    },
+    {
+      "resource": 3000001,
+      "missing": 99999999,
+      "required": 100000000,
+      "diamonds": 11370
+    },
+    {
+      "resource": 3000002,
+      "missing": 99999999,
+      "required": 100000000,
+      "diamonds": 22741
+    },
+    {
+      "resource": 3000003,
+      "missing": 99999999,
+      "required": 100000000,
+      "diamonds": 22741
+    },
+    {
+      "resource": 3000004,
+      "missing": 99999999,
+      "required": 100000000,
+      "diamonds": 22741
+    },
+    {
+      "resource": 3000001,
+      "missing": 100000000,
+      "required": 100000000,
+      "diamonds": 11428
+    },
+    {
+      "resource": 3000002,
+      "missing": 100000000,
+      "required": 100000000,
+      "diamonds": 22856
+    },
+    {
+      "resource": 3000003,
+      "missing": 100000000,
+      "required": 100000000,
+      "diamonds": 22856
+    },
+    {
+      "resource": 3000004,
+      "missing": 100000000,
+      "required": 100000000,
+      "diamonds": 22856
+    }
+  ],
+  "upgrades": [
+    {
+      "cost": [
+        0,
+        0,
+        13200,
+        2320,
+        0
+      ],
+      "seconds": 8100,
+      "instant": false,
+      "wallet_before": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_before": 0,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_after": 0,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        13200,
+        2320,
+        0
+      ],
+      "seconds": 8100,
+      "instant": false,
+      "wallet_before": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_before": 91,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_after": 91,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        13200,
+        2320,
+        0
+      ],
+      "seconds": 8100,
+      "instant": false,
+      "wallet_before": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_before": 92,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_after": 92,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        13200,
+        2320,
+        0
+      ],
+      "seconds": 8100,
+      "instant": false,
+      "wallet_before": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_before": 10000,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_after": 10000,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        13200,
+        2320,
+        0
+      ],
+      "seconds": 8100,
+      "instant": false,
+      "wallet_before": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_before": 0,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_after": 0,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        13200,
+        2320,
+        0
+      ],
+      "seconds": 8100,
+      "instant": false,
+      "wallet_before": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_before": 91,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_after": 91,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        13200,
+        2320,
+        0
+      ],
+      "seconds": 8100,
+      "instant": false,
+      "wallet_before": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_before": 92,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_after": 92,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        13200,
+        2320,
+        0
+      ],
+      "seconds": 8100,
+      "instant": false,
+      "wallet_before": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_before": 10000,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_after": 10000,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        13200,
+        2320,
+        0
+      ],
+      "seconds": 8100,
+      "instant": false,
+      "wallet_before": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_before": 0,
+      "accepted": true,
+      "wallet_after": [
+        1000000,
+        1000000,
+        986800,
+        997680,
+        1000000
+      ],
+      "diamonds_after": 0,
+      "finished": false,
+      "started": true
+    },
+    {
+      "cost": [
+        0,
+        0,
+        13200,
+        2320,
+        0
+      ],
+      "seconds": 8100,
+      "instant": false,
+      "wallet_before": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_before": 91,
+      "accepted": true,
+      "wallet_after": [
+        1000000,
+        1000000,
+        986800,
+        997680,
+        1000000
+      ],
+      "diamonds_after": 91,
+      "finished": false,
+      "started": true
+    },
+    {
+      "cost": [
+        0,
+        0,
+        13200,
+        2320,
+        0
+      ],
+      "seconds": 8100,
+      "instant": false,
+      "wallet_before": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_before": 92,
+      "accepted": true,
+      "wallet_after": [
+        1000000,
+        1000000,
+        986800,
+        997680,
+        1000000
+      ],
+      "diamonds_after": 92,
+      "finished": false,
+      "started": true
+    },
+    {
+      "cost": [
+        0,
+        0,
+        13200,
+        2320,
+        0
+      ],
+      "seconds": 8100,
+      "instant": false,
+      "wallet_before": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_before": 10000,
+      "accepted": true,
+      "wallet_after": [
+        1000000,
+        1000000,
+        986800,
+        997680,
+        1000000
+      ],
+      "diamonds_after": 10000,
+      "finished": false,
+      "started": true
+    },
+    {
+      "cost": [
+        0,
+        0,
+        13200,
+        2320,
+        0
+      ],
+      "seconds": 8100,
+      "instant": true,
+      "wallet_before": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_before": 0,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_after": 0,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        13200,
+        2320,
+        0
+      ],
+      "seconds": 8100,
+      "instant": true,
+      "wallet_before": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_before": 91,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_after": 91,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        13200,
+        2320,
+        0
+      ],
+      "seconds": 8100,
+      "instant": true,
+      "wallet_before": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_before": 92,
+      "accepted": true,
+      "wallet_after": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_after": 0,
+      "finished": true,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        13200,
+        2320,
+        0
+      ],
+      "seconds": 8100,
+      "instant": true,
+      "wallet_before": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_before": 10000,
+      "accepted": true,
+      "wallet_after": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_after": 9908,
+      "finished": true,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        13200,
+        2320,
+        0
+      ],
+      "seconds": 8100,
+      "instant": true,
+      "wallet_before": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_before": 0,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_after": 0,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        13200,
+        2320,
+        0
+      ],
+      "seconds": 8100,
+      "instant": true,
+      "wallet_before": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_before": 91,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_after": 91,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        13200,
+        2320,
+        0
+      ],
+      "seconds": 8100,
+      "instant": true,
+      "wallet_before": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_before": 92,
+      "accepted": true,
+      "wallet_after": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_after": 0,
+      "finished": true,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        13200,
+        2320,
+        0
+      ],
+      "seconds": 8100,
+      "instant": true,
+      "wallet_before": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_before": 10000,
+      "accepted": true,
+      "wallet_after": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_after": 9908,
+      "finished": true,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        13200,
+        2320,
+        0
+      ],
+      "seconds": 8100,
+      "instant": true,
+      "wallet_before": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_before": 0,
+      "accepted": false,
+      "wallet_after": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_after": 0,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        13200,
+        2320,
+        0
+      ],
+      "seconds": 8100,
+      "instant": true,
+      "wallet_before": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_before": 91,
+      "accepted": false,
+      "wallet_after": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_after": 91,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        13200,
+        2320,
+        0
+      ],
+      "seconds": 8100,
+      "instant": true,
+      "wallet_before": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_before": 92,
+      "accepted": true,
+      "wallet_after": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_after": 0,
+      "finished": true,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        13200,
+        2320,
+        0
+      ],
+      "seconds": 8100,
+      "instant": true,
+      "wallet_before": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_before": 10000,
+      "accepted": true,
+      "wallet_after": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_after": 9908,
+      "finished": true,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        19600,
+        3900,
+        0
+      ],
+      "seconds": 9900,
+      "instant": false,
+      "wallet_before": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_before": 0,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_after": 0,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        19600,
+        3900,
+        0
+      ],
+      "seconds": 9900,
+      "instant": false,
+      "wallet_before": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_before": 91,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_after": 91,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        19600,
+        3900,
+        0
+      ],
+      "seconds": 9900,
+      "instant": false,
+      "wallet_before": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_before": 92,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_after": 92,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        19600,
+        3900,
+        0
+      ],
+      "seconds": 9900,
+      "instant": false,
+      "wallet_before": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_before": 10000,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_after": 10000,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        19600,
+        3900,
+        0
+      ],
+      "seconds": 9900,
+      "instant": false,
+      "wallet_before": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_before": 0,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_after": 0,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        19600,
+        3900,
+        0
+      ],
+      "seconds": 9900,
+      "instant": false,
+      "wallet_before": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_before": 91,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_after": 91,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        19600,
+        3900,
+        0
+      ],
+      "seconds": 9900,
+      "instant": false,
+      "wallet_before": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_before": 92,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_after": 92,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        19600,
+        3900,
+        0
+      ],
+      "seconds": 9900,
+      "instant": false,
+      "wallet_before": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_before": 10000,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_after": 10000,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        19600,
+        3900,
+        0
+      ],
+      "seconds": 9900,
+      "instant": false,
+      "wallet_before": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_before": 0,
+      "accepted": true,
+      "wallet_after": [
+        1000000,
+        1000000,
+        980400,
+        996100,
+        1000000
+      ],
+      "diamonds_after": 0,
+      "finished": false,
+      "started": true
+    },
+    {
+      "cost": [
+        0,
+        0,
+        19600,
+        3900,
+        0
+      ],
+      "seconds": 9900,
+      "instant": false,
+      "wallet_before": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_before": 91,
+      "accepted": true,
+      "wallet_after": [
+        1000000,
+        1000000,
+        980400,
+        996100,
+        1000000
+      ],
+      "diamonds_after": 91,
+      "finished": false,
+      "started": true
+    },
+    {
+      "cost": [
+        0,
+        0,
+        19600,
+        3900,
+        0
+      ],
+      "seconds": 9900,
+      "instant": false,
+      "wallet_before": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_before": 92,
+      "accepted": true,
+      "wallet_after": [
+        1000000,
+        1000000,
+        980400,
+        996100,
+        1000000
+      ],
+      "diamonds_after": 92,
+      "finished": false,
+      "started": true
+    },
+    {
+      "cost": [
+        0,
+        0,
+        19600,
+        3900,
+        0
+      ],
+      "seconds": 9900,
+      "instant": false,
+      "wallet_before": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_before": 10000,
+      "accepted": true,
+      "wallet_after": [
+        1000000,
+        1000000,
+        980400,
+        996100,
+        1000000
+      ],
+      "diamonds_after": 10000,
+      "finished": false,
+      "started": true
+    },
+    {
+      "cost": [
+        0,
+        0,
+        19600,
+        3900,
+        0
+      ],
+      "seconds": 9900,
+      "instant": true,
+      "wallet_before": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_before": 0,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_after": 0,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        19600,
+        3900,
+        0
+      ],
+      "seconds": 9900,
+      "instant": true,
+      "wallet_before": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_before": 91,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_after": 91,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        19600,
+        3900,
+        0
+      ],
+      "seconds": 9900,
+      "instant": true,
+      "wallet_before": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_before": 92,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_after": 92,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        19600,
+        3900,
+        0
+      ],
+      "seconds": 9900,
+      "instant": true,
+      "wallet_before": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_before": 10000,
+      "accepted": true,
+      "wallet_after": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_after": 9884,
+      "finished": true,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        19600,
+        3900,
+        0
+      ],
+      "seconds": 9900,
+      "instant": true,
+      "wallet_before": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_before": 0,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_after": 0,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        19600,
+        3900,
+        0
+      ],
+      "seconds": 9900,
+      "instant": true,
+      "wallet_before": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_before": 91,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_after": 91,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        19600,
+        3900,
+        0
+      ],
+      "seconds": 9900,
+      "instant": true,
+      "wallet_before": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_before": 92,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_after": 92,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        19600,
+        3900,
+        0
+      ],
+      "seconds": 9900,
+      "instant": true,
+      "wallet_before": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_before": 10000,
+      "accepted": true,
+      "wallet_after": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_after": 9884,
+      "finished": true,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        19600,
+        3900,
+        0
+      ],
+      "seconds": 9900,
+      "instant": true,
+      "wallet_before": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_before": 0,
+      "accepted": false,
+      "wallet_after": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_after": 0,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        19600,
+        3900,
+        0
+      ],
+      "seconds": 9900,
+      "instant": true,
+      "wallet_before": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_before": 91,
+      "accepted": false,
+      "wallet_after": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_after": 91,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        19600,
+        3900,
+        0
+      ],
+      "seconds": 9900,
+      "instant": true,
+      "wallet_before": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_before": 92,
+      "accepted": false,
+      "wallet_after": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_after": 92,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        19600,
+        3900,
+        0
+      ],
+      "seconds": 9900,
+      "instant": true,
+      "wallet_before": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_before": 10000,
+      "accepted": true,
+      "wallet_after": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_after": 9884,
+      "finished": true,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        32000,
+        7100,
+        0
+      ],
+      "seconds": 12600,
+      "instant": false,
+      "wallet_before": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_before": 0,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_after": 0,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        32000,
+        7100,
+        0
+      ],
+      "seconds": 12600,
+      "instant": false,
+      "wallet_before": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_before": 91,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_after": 91,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        32000,
+        7100,
+        0
+      ],
+      "seconds": 12600,
+      "instant": false,
+      "wallet_before": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_before": 92,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_after": 92,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        32000,
+        7100,
+        0
+      ],
+      "seconds": 12600,
+      "instant": false,
+      "wallet_before": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_before": 10000,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_after": 10000,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        32000,
+        7100,
+        0
+      ],
+      "seconds": 12600,
+      "instant": false,
+      "wallet_before": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_before": 0,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_after": 0,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        32000,
+        7100,
+        0
+      ],
+      "seconds": 12600,
+      "instant": false,
+      "wallet_before": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_before": 91,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_after": 91,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        32000,
+        7100,
+        0
+      ],
+      "seconds": 12600,
+      "instant": false,
+      "wallet_before": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_before": 92,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_after": 92,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        32000,
+        7100,
+        0
+      ],
+      "seconds": 12600,
+      "instant": false,
+      "wallet_before": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_before": 10000,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_after": 10000,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        32000,
+        7100,
+        0
+      ],
+      "seconds": 12600,
+      "instant": false,
+      "wallet_before": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_before": 0,
+      "accepted": true,
+      "wallet_after": [
+        1000000,
+        1000000,
+        968000,
+        992900,
+        1000000
+      ],
+      "diamonds_after": 0,
+      "finished": false,
+      "started": true
+    },
+    {
+      "cost": [
+        0,
+        0,
+        32000,
+        7100,
+        0
+      ],
+      "seconds": 12600,
+      "instant": false,
+      "wallet_before": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_before": 91,
+      "accepted": true,
+      "wallet_after": [
+        1000000,
+        1000000,
+        968000,
+        992900,
+        1000000
+      ],
+      "diamonds_after": 91,
+      "finished": false,
+      "started": true
+    },
+    {
+      "cost": [
+        0,
+        0,
+        32000,
+        7100,
+        0
+      ],
+      "seconds": 12600,
+      "instant": false,
+      "wallet_before": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_before": 92,
+      "accepted": true,
+      "wallet_after": [
+        1000000,
+        1000000,
+        968000,
+        992900,
+        1000000
+      ],
+      "diamonds_after": 92,
+      "finished": false,
+      "started": true
+    },
+    {
+      "cost": [
+        0,
+        0,
+        32000,
+        7100,
+        0
+      ],
+      "seconds": 12600,
+      "instant": false,
+      "wallet_before": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_before": 10000,
+      "accepted": true,
+      "wallet_after": [
+        1000000,
+        1000000,
+        968000,
+        992900,
+        1000000
+      ],
+      "diamonds_after": 10000,
+      "finished": false,
+      "started": true
+    },
+    {
+      "cost": [
+        0,
+        0,
+        32000,
+        7100,
+        0
+      ],
+      "seconds": 12600,
+      "instant": true,
+      "wallet_before": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_before": 0,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_after": 0,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        32000,
+        7100,
+        0
+      ],
+      "seconds": 12600,
+      "instant": true,
+      "wallet_before": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_before": 91,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_after": 91,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        32000,
+        7100,
+        0
+      ],
+      "seconds": 12600,
+      "instant": true,
+      "wallet_before": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_before": 92,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_after": 92,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        32000,
+        7100,
+        0
+      ],
+      "seconds": 12600,
+      "instant": true,
+      "wallet_before": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_before": 10000,
+      "accepted": true,
+      "wallet_after": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "diamonds_after": 9844,
+      "finished": true,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        32000,
+        7100,
+        0
+      ],
+      "seconds": 12600,
+      "instant": true,
+      "wallet_before": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_before": 0,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_after": 0,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        32000,
+        7100,
+        0
+      ],
+      "seconds": 12600,
+      "instant": true,
+      "wallet_before": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_before": 91,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_after": 91,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        32000,
+        7100,
+        0
+      ],
+      "seconds": 12600,
+      "instant": true,
+      "wallet_before": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_before": 92,
+      "accepted": false,
+      "wallet_after": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_after": 92,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        32000,
+        7100,
+        0
+      ],
+      "seconds": 12600,
+      "instant": true,
+      "wallet_before": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_before": 10000,
+      "accepted": true,
+      "wallet_after": [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "diamonds_after": 9844,
+      "finished": true,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        32000,
+        7100,
+        0
+      ],
+      "seconds": 12600,
+      "instant": true,
+      "wallet_before": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_before": 0,
+      "accepted": false,
+      "wallet_after": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_after": 0,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        32000,
+        7100,
+        0
+      ],
+      "seconds": 12600,
+      "instant": true,
+      "wallet_before": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_before": 91,
+      "accepted": false,
+      "wallet_after": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_after": 91,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        32000,
+        7100,
+        0
+      ],
+      "seconds": 12600,
+      "instant": true,
+      "wallet_before": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_before": 92,
+      "accepted": false,
+      "wallet_after": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_after": 92,
+      "finished": false,
+      "started": false
+    },
+    {
+      "cost": [
+        0,
+        0,
+        32000,
+        7100,
+        0
+      ],
+      "seconds": 12600,
+      "instant": true,
+      "wallet_before": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_before": 10000,
+      "accepted": true,
+      "wallet_after": [
+        1000000,
+        1000000,
+        1000000,
+        1000000,
+        1000000
+      ],
+      "diamonds_after": 9844,
+      "finished": true,
+      "started": false
+    }
+  ]
+}

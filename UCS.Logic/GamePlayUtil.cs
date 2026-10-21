@@ -64,81 +64,45 @@ internal class GamePlayUtil
 		return getSpeedUpCostWithMultiplier(remaining_time, build_time, costMultiplier);
 	}
 
-	public static int getSpeedUpCostWithMultiplier(int cost_multiplier, int max_time, int rest_time)
+	public static int getSpeedUpCostUpgradeBuildings(int remainingSeconds, int totalSeconds)
 	{
-		if (cost_multiplier == 0)
-		{
-			return 0;
-		}
-		int num = getSpeedUpCost(max_time) * rest_time / 100;
-		int num2 = num * cost_multiplier;
-		if (num * cost_multiplier <= 0)
-		{
-			return 100 * (cost_multiplier / 100 * num / max_time);
-		}
-		int num3 = num2 % max_time;
-		int num4 = num2 / max_time;
-		if (num3 != 0)
-		{
-			num4++;
-		}
-		return num4;
+		int multiplier = CSVManager.Tables.GetGlobalsWithName("DIAMOND_COST_MULTIPLIER_UPGRADE_BUILDINGS")?.NumberValue ?? 100;
+		return getSpeedUpCostWithMultiplier(remainingSeconds, totalSeconds, multiplier);
+	}
+
+	// Native order: remaining, total, percentage (0x2faf0d). Price the full
+	// duration once, scale by remaining/total, then round UP. Pricing remaining
+	// alone follows a different curve and diverges after waiting partway.
+	public static int getSpeedUpCostWithMultiplier(int remainingSeconds, int totalSeconds, int percentage)
+	{
+		if (remainingSeconds <= 0 || totalSeconds <= 0 || percentage <= 0) return 0;
+		long fullCost = (long)getSpeedUpCost(totalSeconds) * percentage / 100;
+		long scaled = fullCost * remainingSeconds;
+		return (int)Math.Min(int.MaxValue, (scaled + totalSeconds - 1) / totalSeconds);
 	}
 
 	public static int getSpeedUpCostWithMultiplierOptimized(int max_time, int rest_time)
 	{
-		return Math.Max(1, getSpeedUpCostWithMultiplier(100, max_time, rest_time));
+		return Math.Max(1, getSpeedUpCostWithMultiplier(rest_time, max_time, 100));
 	}
 
-	public static int getResourceDiamondCost(int resource_global_id, int a2, int a3, int a4)
+	// Native 0x2fb26f: missing amount / full required amount; the curve is
+	// chosen by the full amount, with a ratio quantized to 1/200. a4 is legacy.
+	public static int getResourceDiamondCost(int resource_global_id, int missing, int required, int a4)
 	{
-		int num = a3;
-		int result = 9999999;
-		int num2 = a2;
-		if (a2 <= 100000000 && a3 - 1 <= 99999999)
-		{
-			int num3 = 2;
-			if (num2 < 0)
-			{
-				num2 = 0;
-			}
-			int num4;
-			int num5;
-			if (num < 100001)
-			{
-				num4 = 150;
-				num5 = 1;
-			}
-			else
-			{
-				num3 = 4;
-				num4 = 30;
-				num5 = 35;
-			}
-			int num6 = sqrt(num) / num3;
-			int num7 = num6;
-			int num8 = 0;
-			bool flag = num6 == 1024;
-			bool flag2 = num6 - 1024 < 0;
-			int num9 = num7 * num7;
-			int number = (((((flag2 ? 1 : 0) ^ num8) | (flag ? 1 : 0)) == 0) ? (num9 / num4 * num7) : (num9 * num7 / num4));
-			int num10 = sqrt(number);
-			long num11 = num10 + num5;
-			int num12 = 3000001;
-			if (3000001 == resource_global_id)
-			{
-				long num13 = 68719476750L * num11 >> 32;
-				num11 = (num13 >> 5) + (num13 >> 31);
-			}
-			if (num > 1000000)
-			{
-				num2 /= 200;
-				num /= 200;
-			}
-			long num14 = 274877907000L * num2 / num * num11 >> 32;
-			result = (int)Math.Max(1L, (num14 >> 6) + (num14 >> 31));
-		}
-		return result;
+		if (missing > 100000000 || required < 1 || required > 100000000) return 9999999;
+		missing = Math.Max(0, missing);
+		bool big = required > 100000;
+		int divisor1 = CSVManager.Tables.GetGlobalsWithName(big ? "BIG_RESOURCE_BUYING_COST_DIVISOR_1" : "RESOURCE_BUYING_COST_DIVISOR_1")?.NumberValue ?? (big ? 4 : 2);
+		int divisor2 = CSVManager.Tables.GetGlobalsWithName(big ? "BIG_RESOURCE_BUYING_COST_DIVISOR_2" : "RESOURCE_BUYING_COST_DIVISOR_2")?.NumberValue ?? (big ? 30 : 150);
+		int x = sqrt(required) / Math.Max(1, divisor1);
+		long cube = x > 1024 ? (long)x * x / Math.Max(1, divisor2) * x : (long)x * x * x / Math.Max(1, divisor2);
+		long fullCost = (long)Math.Floor(Math.Sqrt(cube)) + (big ? 35 : 1);
+		if (resource_global_id == 3000001)
+			fullCost = fullCost * (CSVManager.Tables.GetGlobalsWithName("RESOURCE_BUYING_COIN_MULTIPLIER")?.NumberValue ?? 50) / 100;
+		if (required > 10000000) { missing /= 200; required /= 200; }
+		long ratio = 200L * missing / required;
+		return (int)Math.Max(1, Math.Min(int.MaxValue, fullCost * ratio / 200));
 	}
 
 	public static int getResourceBundlePrice(int gold, int wood, int stone, int iron)

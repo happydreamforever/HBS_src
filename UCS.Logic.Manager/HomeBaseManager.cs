@@ -134,10 +134,20 @@ public class HomeBaseManager
 		jsonObject["hbLastSave"] = nowTs;
 	}
 
-	// Decrement all production/construction countdown timer fields in jsonObject["buildings"]
-	// by elapsedSeconds. Timer values are seconds-remaining (never negative).
-	// Fields ticked: const_t, prot_t, artifact_prod.t, proto_prod.t, artifact.s, unit_prod[].t
-	private void TickTimers(int elapsedSeconds)
+	// Construction settlement advances its timers with client subticks. Advance
+	// the other countdowns before updating hbLastSave without ticking construction twice.
+	internal void AdvanceNonConstructionTimers()
+	{
+		long now = TimeManager.getLocalTimeStamp();
+		long previous = jsonObject.Value<long>("hbLastSave");
+		if (previous > 0 && now > previous)
+			TickTimers((int)Math.Min(now - previous, int.MaxValue), false);
+		jsonObject["hbLastSave"] = now;
+	}
+
+	// Countdown fields: const_t, prot_t, artifact_prod.t, proto_prod.t,
+	// artifact.s and unit_prod[].t. Values stay nonnegative.
+	private void TickTimers(int elapsedSeconds, bool tickConstruction = true)
 	{
 		if (elapsedSeconds <= 0) return;
 		JArray buildings = (JArray)jsonObject["buildings"];
@@ -151,7 +161,7 @@ public class HomeBaseManager
 			// placement stores lvl=0=Level 1, UpgradeBuildingCommand stores
 			// lvl=currentLevel+1). libg's LogicBuilding::tick() does the same:
 			// calls finishConstruction() without changing the level.
-			if (b["const_t"] != null)
+			if (tickConstruction && b["const_t"] != null)
 			{
 				int v = b.Value<int>("const_t");
 				if (v > 0) v = Math.Max(0, v - elapsedSeconds);

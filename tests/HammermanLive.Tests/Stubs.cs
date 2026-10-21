@@ -17,6 +17,11 @@ namespace UCS.Files.CSV_Logic { internal class ExperienceLevels { internal int A
 namespace UCS.Logic.Enums { internal enum State { DISCONNECTED, LOGGED, IN_BATTLE } }
 namespace UCS.Logic
 {
+    // GoHome also logs megabase rewards; Hammerman defence never uses it.
+    internal static class MegabaseRewards
+    {
+        internal static void LogBattleEndReward(long playerId, string levelFile) { }
+    }
     internal class ClientAvatar
     {
         internal const int HammermanEventSeed = 522;
@@ -131,6 +136,7 @@ namespace UCS.Logic.Manager
         internal static int TileFor(long playerId) => -1;
         internal static long OpponentFor(long playerId, int tile) => 0;
         internal static void MarkDestroyed(long playerId, int tile) { }
+        internal static void MarkDestroyedWhereOpponent(long playerId, long opponentId) { }
     }
     internal static class CSVManager
     {
@@ -198,6 +204,7 @@ namespace UCS.Packets
         internal int PendingOutpostLevelId, PendingOutpostRes, PendingOutpostProduction;
         internal string PendingOutpostNpcName, PendingOutpostLevelFile;
         internal long PendingBattleTargetId;
+        internal string PendingMegabaseLevelFile;
         internal bool PendingBattleIsHammermanDefence, PendingBattleIsNpc, PendingBattleBonusEligible, PendingBattleIsCoop;
         internal bool FirstExecuteCommandsProcessed;
         internal int PendingHammermanActionCount, PendingHammermanLastTick;
@@ -206,6 +213,7 @@ namespace UCS.Packets
         internal void ClearPendingBattle()
         {
             PendingBattleTargetId = 0; PendingBattleIsNpc = PendingBattleIsHammermanDefence = PendingBattleIsCoop = false;
+            PendingMegabaseLevelFile = null;
             PendingHammermanActionCount = PendingHammermanLastTick = 0; PendingHammermanActions = null;
         }
     }
