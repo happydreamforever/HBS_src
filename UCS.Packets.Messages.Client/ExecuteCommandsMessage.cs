@@ -38,7 +38,7 @@ internal class ExecuteCommandsMessage : Message
 		Seed = Reader.ReadInt32();
 		BattleEnded = Reader.ReadBoolean();
 		Count = Reader.ReadInt32();
-		LCommands = new List<Command>(Count);
+		LCommands = new List<Command>(Count >= 0 && Count <= 400 ? Count : 0);
 		Logger.WriteDebug($"Command Count: {Count}");
 		Commands = Reader.ReadBytes((int)(Reader.BaseStream.Length - Reader.BaseStream.Position));
 	}
@@ -59,6 +59,7 @@ internal class ExecuteCommandsMessage : Message
 		}
 		Device.Player.Tick();
 		List<CoopSpectateManager.RawCommand> spectateCommands = new List<CoopSpectateManager.RawCommand>();
+		bool completeTurn = false;
 		if (Count > -1 && Count <= 400)
 		{
 			using Reader reader = new Reader(Commands);
@@ -78,7 +79,7 @@ internal class ExecuteCommandsMessage : Message
 							reader.BaseStream.Position = payloadStart;
 							HammermanLiveDefence.Capture(Device, num, reader.ReadBytes((int)(payloadEnd - payloadStart)));
 						}
-						else if (Device.PendingBattleIsCoop)
+						else if (Device.PendingBattleIsCoop && num >= 603 && num <= 606)
 						{
 							reader.BaseStream.Position = payloadStart;
 							// One read serves both consumers: the JSON replay
@@ -87,7 +88,6 @@ internal class ExecuteCommandsMessage : Message
 							// client decodes spectate commands with the same
 							// LogicCommand decoder as live battle commands).
 							byte[] rawPayload = reader.ReadBytes((int)(payloadEnd - payloadStart));
-							CoopReplayManager.Capture(Device, SubTick, num, rawPayload);
 							spectateCommands.Add(new CoopSpectateManager.RawCommand { SubTick = SubTick, Type = num, Payload = rawPayload });
 						}
 						command.Process();
@@ -102,19 +102,26 @@ internal class ExecuteCommandsMessage : Message
 					break;
 				}
 			}
+			completeTurn = LCommands.Count == Count && reader.EndOfStream;
 		}
-		if (Device.PendingBattleIsCoop && Count >= 0 && Count <= 400 && LCommands.Count == Count)
+		if (Device.PendingBattleIsCoop && completeTurn && SubTick >= 0)
 		{
-			CoopSpectateManager.ForwardTurn(Device, SubTick, spectateCommands);
+			// Unknown/truncated turns must not contaminate either consumer with
+			// a partially decoded backlog. Home/mission commands stay server-side.
+			foreach (CoopSpectateManager.RawCommand command in spectateCommands)
+				CoopReplayManager.Capture(Device, SubTick, command.Type, command.Payload);
+			CoopSpectateManager.ForwardTurn(Device, SubTick, spectateCommands, BattleEnded);
 		}
 		if (Device.PlayerState == State.IN_BATTLE &&
-			(Device.PendingBattleIsHammermanDefence ? BattleEnded : Count == 0 && SubTick % 60 != 0))
+			(Device.PendingBattleIsHammermanDefence || Device.PendingBattleIsCoop ? completeTurn && BattleEnded : Count == 0 && SubTick % 60 != 0))
 		{
 			// EndClientTurnMessage::encode writes sendEndTurn's boolean after
 			// the three header ints. Empty turns also occur during live combat;
-			// acknowledge Hammerman's actual end flush, including queued actions.
+			// acknowledge the actual defence/coop end flush, including actions.
 			if (Device.PendingBattleIsHammermanDefence)
 				Logger.Write($"[Hammerman] LIVE end flush: tick {SubTick}, commands {Count}, actions {Device.PendingHammermanActionCount}");
+			if (Device.PendingBattleIsCoop)
+				Logger.Write($"[CoopSpectate] end flush acknowledged: player={Device.Player.Avatar.UserID} tick={SubTick} commands={Count}");
 			new CanProceedMessage(Device).Send();
 		}
 	}

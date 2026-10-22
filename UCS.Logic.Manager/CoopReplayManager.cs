@@ -72,6 +72,7 @@ internal static class CoopReplayManager
 		public int AttackerScore;
 		public int AttackerTownHall;
 		public int LastSubTick;
+		public bool BattleEnded;
 		public List<JObject> Commands = new List<JObject>();
 	}
 
@@ -115,7 +116,7 @@ internal static class CoopReplayManager
 	internal static void Capture(Device device, int subTick, int commandType, byte[] payload)
 	{
 		Recording recording = device?.PendingCoopRecording;
-		if (recording == null)
+		if (recording == null || recording.BattleEnded)
 		{
 			return;
 		}

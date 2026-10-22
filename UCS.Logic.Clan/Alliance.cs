@@ -223,6 +223,15 @@ public static class AllianceManager
 		}
 	}
 
+	public static bool IsMember(long allianceId, long avatarId)
+	{
+		lock (_lock)
+		{
+			EnsureLoaded();
+			return _alliances.TryGetValue(allianceId, out Alliance alliance) && alliance.GetMember(avatarId) != null;
+		}
+	}
+
 	public static List<Alliance> All()
 	{
 		lock (_lock)

@@ -1,11 +1,8 @@
-using System;
 using UCS.Core;
 using UCS.Core.Network;
 using UCS.Helpers.Binary;
 using UCS.Logic.Clan.StreamEntry.Entries;
 using UCS.Logic.Clan;
-using UCS.Logic.Enums;
-using UCS.Logic;
 using UCS.Logic.Manager;
 using UCS.Packets.Messages.Server;
 
@@ -27,36 +24,14 @@ internal class AttackCoopBaseMessage : Message
 
 	internal override void Process()
 	{
-		ClientAvatar avatar = Device.Player.Avatar;
-		if (!AllianceManager.TryGetCoopBase(avatar.AllianceId, CoopBaseIndex, out Alliance alliance, out CoopBase coopBase))
+		if (!CoopSpectateManager.TryStartAttack(Device, CoopBaseIndex, out Alliance alliance, out CoopBase coopBase))
 		{
+			Logger.Write($"[CoopSpectate] attack refused: player={Device.Player?.Avatar?.UserID} base={CoopBaseIndex} (unavailable, busy or not a member)");
 			new AttackCoopBaseFailedMessage(Device) { Reason = 1 }.Send();
 			return;
 		}
-		Device.PlayerState = State.IN_BATTLE;
-		Device.ClearPendingBattle();
-		Device.PendingBattleTargetId = coopBase.BaseId;
-		Device.PendingBattleIsNpc = true;
-		Logger.Write($"[Alliance] AttackCoopBase player={avatar.UserID} alliance={alliance.AllianceId} base={CoopBaseIndex}");
-		new NpcDataMessage(Device)
-		{
-			LevelID = Math.Max(1, coopBase.TileIndex),
-			CoopBaseTileIndex = coopBase.TileIndex,
-			ScoutMode = false,
-			LevelFileOverride = string.IsNullOrEmpty(coopBase.LevelFile) ? "level/generate/harbor_empty.json" : coopBase.LevelFile,
-			NpcGlobalIdOverride = coopBase.NpcGlobalId
-		}.Send();
-		// NpcDataMessage.Encode runs on Send and re-arms the pending battle for
-		// the plain NPC flow (ClearPendingBattle + TargetId/IsNpc only), so the
-		// coop recording must be armed AFTER the send or the ClearPendingBattle
-		// inside Encode wipes it and ExecuteCommands/GoHome never see IsCoop -
-		// the live "recording silently lost" bug.
-		Device.PendingBattleIsCoop = true;
-		CoopReplayManager.Begin(Device, alliance, coopBase);
-		// Opens the spectate session (under-attack marker + 24165 broadcast)
-		// for the fight just armed. Same ordering law as Begin above: the
-		// recording must exist before anything references it.
-		CoopSpectateManager.Register(Device, alliance, coopBase, CoopBaseIndex);
+		// TryStartAttack atomically loads 24133, snapshots the real army and
+		// publishes the under-attack marker before another attack can enter.
 		// No stream entry is broadcast at attack START: the battle-log entry
 		// for a coop attack is the Watch vehicle itself (its BattleReport
 		// carries the replay id the View battle button needs), and no replay

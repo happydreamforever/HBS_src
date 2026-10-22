@@ -151,9 +151,18 @@ namespace UCS.Logic.Manager
     // chain it is called in (the hammerman battles never hit these paths).
     internal static class CoopSpectateManager
     {
-        internal static void Register(Device d, UCS.Logic.Clan.Alliance a, UCS.Logic.Clan.CoopBase b, int index) { }
+        // Production admission/locking is exercised against HBS.exe in
+        // CoopSpectate.Tests. Keep only the collaborator boundary here.
+        internal static bool TryStartAttack(Device d, int index, out UCS.Logic.Clan.Alliance a, out UCS.Logic.Clan.CoopBase b)
+        {
+            if (!UCS.Logic.Clan.AllianceManager.TryGetCoopBase(d.Player.Avatar.AllianceId, index, out a, out b)) return false;
+            UCS.Core.Network.Processor.Send(new UCS.Packets.Messages.Server.NpcDataMessage(d) { LevelID = b.TileIndex });
+            d.PendingBattleIsCoop = true;
+            CoopReplayManager.Begin(d, a, b);
+            return true;
+        }
         internal sealed class RawCommand { internal int SubTick, Type; internal byte[] Payload; }
-        internal static void ForwardTurn(Device d, int tick, List<RawCommand> commands) { }
+        internal static void ForwardTurn(Device d, int tick, List<RawCommand> commands, bool battleEnded = false) { }
         internal static void Advance(Device d, int tick) { }
         internal static void Leave(Device d) { }
         internal static void Finish(Device d) { }

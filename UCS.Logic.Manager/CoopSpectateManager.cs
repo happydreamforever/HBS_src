@@ -18,7 +18,7 @@ namespace UCS.Logic.Manager;
 // stays empty so the client does not execute the same backlog twice.
 internal static class CoopSpectateManager
 {
-	internal const int MaxSpectators = 10;
+	internal const int MaxSpectators = 49; // every other member of a 50-player Task Force
 	internal const int MaxCommandsPerMessage = 512;
 	internal const int LiveEndTickSlack = 36000;
 	internal const int BattleEndPlaybackSubticks = 600; // 10s for troops to retreat before replay completion
@@ -45,19 +45,66 @@ internal static class CoopSpectateManager
 		public CoopReplayManager.Recording Recording;
 		public readonly List<RawCommand> Commands = new List<RawCommand>();
 		public int StreamEndSubtick;
+		public bool EndingSent;
 		public readonly List<Device> Spectators = new List<Device>();
 	}
 
-	internal static void Register(Device attacker, Alliance alliance, CoopBase coopBase, int baseIndex)
+	// Admission, battlefield loading and publication share the session lock:
+	// two simultaneous attackers cannot both acquire the same operation base.
+	internal static bool TryStartAttack(Device attacker, int baseIndex, out Alliance alliance, out CoopBase coopBase)
 	{
-		CoopReplayManager.Recording recording = attacker?.PendingCoopRecording;
-		if (recording == null || alliance == null || coopBase == null) return;
-		CreateSession(alliance.AllianceId, baseIndex, coopBase, recording, attacker,
-			attacker.Player?.Avatar?.AvatarName);
+		alliance = null;
+		coopBase = null;
+		if (attacker?.Player?.Avatar == null) return false;
+		lock (Lock)
+		{
+			ClientAvatar avatar = attacker.Player.Avatar;
+			PruneSessions(avatar.AllianceId);
+			if (!AllianceManager.TryGetCoopBase(avatar.AllianceId, baseIndex, out alliance, out coopBase) ||
+				!IsMember(attacker, alliance.AllianceId) || coopBase.State == 2 ||
+				attacker.PlayerState == UCS.Logic.Enums.State.IN_BATTLE || FindByAttacker(attacker) != null)
+				return false;
+			CoopBase target = coopBase;
+			long allianceId = alliance.AllianceId;
+			LiveSession busy = Sessions.FirstOrDefault(s => s.AllianceId == allianceId && s.CoopBase == target);
+			if (busy?.Attacker != null) return false;
+			UCS.Logic.Enums.State previousState = attacker.PlayerState;
+			try
+			{
+				var battlefield = new NpcDataMessage(attacker)
+				{
+					LevelID = Math.Max(1, target.TileIndex), CoopBaseTileIndex = target.TileIndex,
+					ScoutMode = false, NpcGlobalIdOverride = target.NpcGlobalId,
+					LevelFileOverride = string.IsNullOrEmpty(target.LevelFile) ? "level/generate/harbor_empty.json" : target.LevelFile
+				};
+				if (!battlefield.TrySend()) return false;
+				// Encode clears/re-arms the plain NPC state. Capture the actual
+				// pre-battle army only after that encode has finished.
+				attacker.PendingBattleIsCoop = true;
+				CoopReplayManager.Begin(attacker, alliance, target);
+				attacker.PendingCoopRecording.LevelJson = battlefield.EncodedLevelJson;
+				CreateSession(allianceId, baseIndex, target, attacker.PendingCoopRecording, attacker, avatar.AvatarName);
+				Logger.Write($"[CoopSpectate] real attack started: player={avatar.UserID} alliance={allianceId} base={target.BaseId}");
+				return true;
+			}
+			catch (Exception ex)
+			{
+				Logger.Write($"[CoopSpectate] failed to start attack: player={avatar.UserID} base={target.BaseId}: {ex.Message}");
+				return false;
+			}
+			finally
+			{
+				if (FindByAttacker(attacker) == null)
+				{
+					attacker.ClearPendingBattle();
+					attacker.PlayerState = previousState;
+				}
+			}
+		}
 	}
 
-	// A real attack replaces any previous session on the base. Mock creation
-	// uses replaceExisting=false so a login can never supersede a real battle.
+	// TryStartAttack admits real attackers; this factory also serves opt-in
+	// mocks, which use replaceExisting=false and never supersede real combat.
 	internal static LiveSession CreateSession(long allianceId, int baseIndex, CoopBase coopBase,
 		CoopReplayManager.Recording recording, Device attacker, string attackerName, bool replaceExisting = true)
 	{
@@ -104,19 +151,47 @@ internal static class CoopSpectateManager
 	}
 
 	// Publish a complete attacker turn before advancing its playable clock.
-	internal static void ForwardTurn(Device attacker, int subTick, List<RawCommand> commands)
+	internal static void ForwardTurn(Device attacker, int subTick, List<RawCommand> commands, bool battleEnded = false)
 	{
 		lock (Lock)
 		{
 			LiveSession session = FindByAttacker(attacker);
 			if (session == null) return;
-			if (commands.Count == 0 && subTick <= session.StreamEndSubtick) return;
-			session.Commands.AddRange(commands);
-			session.StreamEndSubtick = Math.Max(session.StreamEndSubtick, subTick);
-			session.Recording.LastSubTick = Math.Max(session.Recording.LastSubTick, subTick);
-			if (commands.Count == 0) PushData(session, commands);
-			for (int i = 0; i < commands.Count; i += MaxCommandsPerMessage)
-				PushData(session, commands.Skip(i).Take(MaxCommandsPerMessage).ToList());
+			if (!IsCurrent(session)) { FinishSession(session, session.StreamEndSubtick, "operation or membership changed"); return; }
+			PublishTurn(session, subTick, commands, battleEnded || commands.Any(c => c.Type == 603), "battle ended");
+		}
+	}
+
+	private static void PublishTurn(LiveSession session, int subTick, List<RawCommand> commands, bool finished, string why)
+	{
+		int commandTick = Math.Max(session.StreamEndSubtick, subTick);
+		if (!finished && commands.Count == 0 && commandTick == session.StreamEndSubtick) return;
+		List<RawCommand> outgoing = new List<RawCommand>(commands);
+		if (finished && session.Commands.Count + outgoing.Count > 0)
+		{
+			if (!session.Commands.Any(c => c.Type == 603) && !outgoing.Any(c => c.Type == 603))
+			{
+				List<byte> payload = new List<byte>(); payload.AddInt(commandTick);
+				outgoing.Add(new RawCommand { Type = 603, SubTick = commandTick, Payload = payload.ToArray() });
+			}
+			session.EndingSent = true;
+		}
+		session.Commands.AddRange(outgoing);
+		session.Recording.LastSubTick = Math.Max(session.Recording.LastSubTick, commandTick);
+		// Put the terminal command and the playable retreat tail in the SAME
+		// update, so a fast GoHome cannot pause the replay at the retreat tick.
+		session.StreamEndSubtick = finished && session.EndingSent ?
+			(int)Math.Min(int.MaxValue, (long)commandTick + BattleEndPlaybackSubticks) : commandTick;
+		if (!finished || session.EndingSent)
+		{
+			if (outgoing.Count == 0) PushData(session, outgoing);
+			for (int i = 0; i < outgoing.Count; i += MaxCommandsPerMessage)
+				PushData(session, outgoing.Skip(i).Take(MaxCommandsPerMessage).ToList());
+		}
+		if (finished)
+		{
+			session.Recording.BattleEnded = true;
+			CloseSession(session, why);
 		}
 	}
 
@@ -155,9 +230,10 @@ internal static class CoopSpectateManager
 		foreach (Device spectator in session.Spectators.ToList())
 		{
 			// Alliance changes must not keep an old subscription alive.
-			if (spectator.Player?.Avatar?.AllianceId != session.AllianceId)
+			if (!IsMember(spectator, session.AllianceId))
 			{
 				session.Spectators.Remove(spectator);
+				new LiveReplayFailedMessage(spectator) { Reason = LiveReplayFailedMessage.ReasonNoData }.Send();
 				continue;
 			}
 			new LiveReplayDataMessage(spectator)
@@ -172,13 +248,14 @@ internal static class CoopSpectateManager
 	{
 		if (spectator?.Player?.Avatar == null) return;
 		long allianceId = spectator.Player.Avatar.AllianceId;
-		if (!AllianceManager.TryGetCoopBase(allianceId, baseIndex, out Alliance _, out CoopBase tapped))
+		if (!IsMember(spectator, allianceId) || !AllianceManager.TryGetCoopBase(allianceId, baseIndex, out Alliance _, out CoopBase tapped))
 		{
 			new LiveReplayFailedMessage(spectator) { Reason = LiveReplayFailedMessage.ReasonNoData }.Send();
 			return;
 		}
 		lock (Lock)
 		{
+			PruneSessions(allianceId);
 			LiveSession session = Sessions.FirstOrDefault(s => s.AllianceId == allianceId && s.CoopBase == tapped);
 			if (session == null)
 			{
@@ -233,7 +310,9 @@ internal static class CoopSpectateManager
 	{
 		lock (Lock)
 		{
-			foreach (LiveSession session in Sessions) session.Spectators.Remove(spectator);
+			foreach (LiveSession session in Sessions)
+				if (session.Spectators.Remove(spectator))
+					Logger.Write($"[CoopSpectate] spectator {spectator?.Player?.Avatar?.UserID} left base={session.CoopBase.BaseId}");
 		}
 	}
 
@@ -254,24 +333,7 @@ internal static class CoopSpectateManager
 		lock (Lock)
 		{
 			if (session == null || !Sessions.Contains(session)) return;
-			int commandTick = Math.Max(session.StreamEndSubtick, subTick);
-			// GameMode::isPaused stops simulation at streamEnd. Finishing at
-			// the same tick as 603 prevents the troop retreat from being shown.
-			int endTick = session.Commands.Count == 0 ? commandTick :
-				(int)Math.Min(int.MaxValue, (long)commandTick + BattleEndPlaybackSubticks);
-			// An empty session is a cancelled scout/preparation, where native
-			// EndCombat would be rejected. Preserve cleanup for that path.
-			if (session.Commands.Count > 0 && !session.Commands.Any(command => command.Type == 603))
-			{
-				List<byte> payload = new List<byte>();
-				payload.AddInt(commandTick);
-				StreamCommand(session, endTick, 603, payload.ToArray());
-			}
-			else
-			{
-				AdvanceSession(session, endTick);
-			}
-			CloseSession(session, why);
+			PublishTurn(session, subTick, new List<RawCommand>(), true, why);
 		}
 	}
 
@@ -281,7 +343,8 @@ internal static class CoopSpectateManager
 		lock (Lock)
 		{
 			Leave(device);
-			CloseSession(FindByAttacker(device), "attacker disconnected");
+			LiveSession session = FindByAttacker(device);
+			FinishSession(session, session?.StreamEndSubtick ?? 0, "attacker disconnected");
 		}
 	}
 
@@ -292,6 +355,11 @@ internal static class CoopSpectateManager
 		lock (Lock)
 		{
 			if (session == null || !Sessions.Remove(session)) return;
+			// Cancelling preparation/replacing a stream has no playable battle
+			// to end. Explicitly release its viewers instead of leaving them frozen.
+			if (!session.EndingSent)
+				foreach (Device spectator in session.Spectators)
+					new LiveReplayFailedMessage(spectator) { Reason = LiveReplayFailedMessage.ReasonNoData }.Send();
 			session.CoopBase.AttackerName = null;
 			BroadcastBaseStatus(session.AllianceId, session.CoopBase);
 			Logger.Write($"[CoopSpectate] session closed ({why}): alliance={session.AllianceId} " +
@@ -307,9 +375,27 @@ internal static class CoopSpectateManager
 		// the tested client so reopening the operation map also refreshes it.
 		foreach (Level member in ResourcesManager.GetOnlineAllianceMembers(allianceId))
 		{
+			if (!IsMember(member.Client, allianceId)) continue;
 			new CoopBaseStatusMessage(member.Client) { CoopBase = coopBase }.Send();
 			new CoopMissionDataMessage(member.Client).Send();
 		}
+	}
+
+	private static bool IsMember(Device device, long allianceId) => allianceId != 0 &&
+		device?.Player?.Avatar?.AllianceId == allianceId &&
+		AllianceManager.IsMember(allianceId, device.Player.Avatar.UserID);
+
+	private static bool IsCurrent(LiveSession session) =>
+		AllianceManager.Get(session.AllianceId)?.CoopMission?.Bases?.Contains(session.CoopBase) == true &&
+		(session.Attacker == null || (IsMember(session.Attacker, session.AllianceId) &&
+			session.Attacker.PendingBattleIsCoop && session.Attacker.PendingCoopRecording == session.Recording));
+
+	// Scouting another island or replacing an operation can clear pending
+	// battle state without a GoHome. Retire these sessions before admission.
+	private static void PruneSessions(long allianceId)
+	{
+		foreach (LiveSession session in Sessions.Where(s => s.AllianceId == allianceId && !IsCurrent(s)).ToList())
+			FinishSession(session, session.StreamEndSubtick, "operation or battle state changed");
 	}
 
 	private static LiveSession FindByAttacker(Device attacker)

@@ -25,6 +25,7 @@ startDebugCommand=false
 npcBaseGeneration=on
 
 # Solo coop spectate test (mock attackers on every base; restart to change).
+# Keep false for real team battles; no mock or 30-second time limit.
 spectateMock=false
 # Optional replay terrain override for client patches lacking coop assets.
 # Terrain must match the layout and command coordinates or replay can fail.

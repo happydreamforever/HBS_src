@@ -82,7 +82,7 @@ internal class Program
 		Console.ResetColor();
 		Logger.Say();
 		Logger.Say("Preparing Server...\n");
-		Logger.Write("Coop spectate build 13: retreat at 30s, then 10s of playable retreat time before live replay completion.");
+		Logger.Write("Coop spectate build 14: real team battles, 49 viewers, late joins and graceful battle/disconnect endings; solo mock is opt-in.");
 		Resources.Initialize();
 	}
 

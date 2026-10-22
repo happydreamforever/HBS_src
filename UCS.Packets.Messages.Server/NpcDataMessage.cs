@@ -44,6 +44,10 @@ internal class NpcDataMessage : Message
 
 	internal int NpcGlobalIdOverride = 0;
 
+	// Exact layout sent in 24133, including any missing-file fallback. Live
+	// spectators must simulate this layout, rather than a second disk lookup.
+	internal string EncodedLevelJson;
+
 	internal int BaseGeneratorSeed = -1;
 
 	internal int WarFactoryArtifactType = 999;
@@ -508,6 +512,7 @@ internal class NpcDataMessage : Message
 		}
 		Regex regex2 = new Regex("\\s");
 		string value = regex2.Replace(text2, "");
+		EncodedLevelJson = value;
 		Data.AddString(value);
 		Data.AddInt(-1);
 		Data.AddRange(Device.Player.Avatar.Encode);

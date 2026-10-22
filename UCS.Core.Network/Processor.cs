@@ -14,6 +14,13 @@ internal static class Processor
 
 	internal static void Send(this Message Message)
 	{
+		Message.TrySend();
+	}
+
+	// Battle admission must be able to roll back when the battlefield packet
+	// cannot be encoded or queued. Existing fire-and-forget callers keep Send.
+	internal static bool TrySend(this Message Message)
+	{
 		try
 		{
 			lock (Message.Device.SendSyncRoot)
@@ -25,11 +32,13 @@ internal static class Processor
 			}
 			Message.Process();
 			Message.AfterSend();
+			return true;
 		}
 		catch (Exception ex)
 		{
 			Logger.Write($"[Processor] failed to send {Message.GetType()} ({Message.Identifier}): {ex.GetType().Name}: {ex.Message}");
 			Logger.Write($"[Processor] stack: {ex.StackTrace}");
+			return false;
 		}
 	}
 

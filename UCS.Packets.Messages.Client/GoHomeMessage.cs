@@ -67,11 +67,10 @@ internal class GoHomeMessage : Message
 		// nothing.
 		if (Device.PendingBattleIsCoop)
 		{
-			CoopReplayManager.Finish(Device, confirmed && BonusLoot?.Won == 1);
-			// Closes the spectate session and clears the under-attack marker
-			// while the pending-battle state is still armed (same window the
-			// replay Finish above relies on).
+			// Release viewers before persistence: a storage failure must not
+			// leave them waiting forever for the attacker's final frame.
 			CoopSpectateManager.Finish(Device);
+			CoopReplayManager.Finish(Device, confirmed && BonusLoot?.Won == 1);
 		}
 		bool settledAttack = SettleNpcAttackBattle(confirmed && BonusLoot.Won == 1);
 		if (confirmed && BonusLoot.Won == 1 && !Device.PendingBattleIsNpc && !Device.PendingBattleIsHammermanDefence)
