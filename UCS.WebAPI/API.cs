@@ -23,6 +23,8 @@ internal class API
 	private static TcpListener Listener;
 
 	private static volatile bool IsRunning;
+	private static readonly object ListenerSync = new object();
+	private static bool Stopping;
 
 	private static int Port = Utils.ParseConfigInt("APIPort");
 
@@ -142,12 +144,18 @@ internal class API
 			Logger.Write("[WebAPI] startup trace: Is64BitOS=" + Environment.Is64BitOperatingSystem);
 			IPAddress address = ResolveBindAddress();
 			Logger.Write("[WebAPI] startup trace: resolved bind address=" + address);
-			Logger.Write("[WebAPI] startup trace: creating TcpListener");
-			Listener = new TcpListener(address, Port);
-			Logger.Write("[WebAPI] startup trace: starting TcpListener");
-			Listener.Start();
-			Logger.Write("[WebAPI] startup trace: TcpListener started successfully");
-			IsRunning = true;
+			lock (ListenerSync)
+			{
+				// Database initialization runs on this thread. Shutdown may have
+				// already happened while it was waiting; never bind after Stop.
+				if (Stopping) return false;
+				Logger.Write("[WebAPI] startup trace: creating TcpListener");
+				Listener = new TcpListener(address, Port);
+				Logger.Write("[WebAPI] startup trace: starting TcpListener");
+				Listener.Start();
+				Logger.Write("[WebAPI] startup trace: TcpListener started successfully");
+				IsRunning = true;
+			}
 			return true;
 		}
 		catch (Exception ex)
@@ -160,7 +168,8 @@ internal class API
 
 	public API()
 	{
-		new Thread((ThreadStart)delegate
+		lock (ListenerSync) { Stopping = false; }
+		Thread listenerThread = new Thread((ThreadStart)delegate
 		{
 			try
 			{
@@ -188,7 +197,9 @@ internal class API
 				{
 					try
 					{
-						TcpClient client = Listener.AcceptTcpClient();
+						// Stop must cancel the accept on Core 3.1/Linux; a synchronous
+						// native accept can keep Socket.Close blocked during shutdown.
+						TcpClient client = Listener.AcceptTcpClientAsync().GetAwaiter().GetResult();
 						ThreadPool.QueueUserWorkItem(delegate(object c)
 						{
 							HandleClient((TcpClient)c);
@@ -212,7 +223,8 @@ internal class API
 				Logger.WriteDebug("【堆栈信息】 " + ex2.StackTrace);
 				Logger.Say("Please check if the Port '" + Port + "' is not in use.");
 			}
-		}).Start();
+		}) { IsBackground = true };
+		listenerThread.Start();
 	}
 
 	private static void HandleClient(TcpClient client)
@@ -609,8 +621,12 @@ internal class API
 
 	public static void Stop()
 	{
-		IsRunning = false;
-		Listener?.Stop();
+		lock (ListenerSync)
+		{
+			Stopping = true;
+			IsRunning = false;
+			Listener?.Stop();
+		}
 	}
 
 	private sealed class HttpRequest

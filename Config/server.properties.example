@@ -1,5 +1,9 @@
 # Copy to Config/server.properties and adjust for your environment.
 ServerPort=9339
+# Optional try_25 game TLS uses an ADDITIONAL listener (default 19339).
+# Set BOOM_GAME_TLS_PFX / BOOM_GAME_TLS_PFX_PASSWORD in the process environment;
+# BOOM_GAME_TLS_PORT overrides its port. See docs/TRY25_TLS_NETCORE31.md.
+# WebAPI and notifier channels have separate transport settings.
 APIPort=88
 UseWebAPI=false
 MysqlConnectionString=server=localhost;port=3306;user id=root;password=;CharSet=utf8mb4;database=ubsdb

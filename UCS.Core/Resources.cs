@@ -1,5 +1,6 @@
 using System;
 using UCS.Core.Network;
+using UCS.Helpers;
 
 namespace UCS.Core;
 
@@ -19,13 +20,26 @@ internal class Resources
 
 	internal static void Initialize()
 	{
-		Loader = new Loader();
-		Random = new Random();
-		Gateway = new Gateway();
-		DatabaseManager = new DatabaseManager();
-		ReadyNotifier = new ReadyNotifier();
-		ReadyNotifier.Start();
-		AdminChatNotifier = new AdminChatNotifier(9878);
-		AdminChatNotifier.Start();
+		HbsTlsOptions tls = HbsTlsOptions.LoadFromEnvironment();
+		try
+		{
+			Loader = new Loader();
+			Random = new Random();
+			Gateway = new Gateway(tls);
+			DatabaseManager = new DatabaseManager();
+			ReadyNotifier = new ReadyNotifier();
+			ReadyNotifier.Start(int.Parse(Utils.ParseConfigString("ReadyNotifierPort", "9877")));
+			AdminChatNotifier = new AdminChatNotifier(int.Parse(Utils.ParseConfigString("AdminChatNotifierPort", "9878")));
+			AdminChatNotifier.Start();
+		}
+		catch
+		{
+			Gateway?.Dispose();
+			ReadyNotifier?.Stop();
+			AdminChatNotifier?.Stop();
+			if (Utils.ParseConfigBoolean("UseWebAPI")) UCS.WebAPI.API.Stop();
+			tls?.Dispose();
+			throw;
+		}
 	}
 }

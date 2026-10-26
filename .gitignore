@@ -9,3 +9,7 @@ Saves/
 .idea/
 packages/
 *.pdb
+# Local TLS certificates and private keys.
+*.pfx
+*.p12
+*.key

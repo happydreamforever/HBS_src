@@ -145,7 +145,7 @@ public class salsa20
 			{
 				num2 += array[l] & 0xFF;
 				array[l] = (byte)num2;
-				num2 >>>= 8;
+				num2 = unchecked((int)((uint)num2 >> 8));
 			}
 			clen -= 64;
 			num += 64;
@@ -191,7 +191,7 @@ public class salsa20
 			{
 				num3 += array[num4] & 0xFF;
 				array[num4] = (byte)num3;
-				num3 >>>= 8;
+				num3 = unchecked((int)((uint)num3 >> 8));
 			}
 			mlen -= 64;
 			num += 64;
@@ -215,17 +215,17 @@ public class salsa20
 
 	internal static long rotate(int u, int c)
 	{
-		return (u << c) | (u >>> 32 - c);
+		return (u << c) | unchecked((int)((uint)u >> (32 - c)));
 	}
 
 	internal static void store_littleendian(byte[] x, int offset, int u)
 	{
 		x[offset] = (byte)u;
-		u >>>= 8;
+		u = unchecked((int)((uint)u >> 8));
 		x[offset + 1] = (byte)u;
-		u >>>= 8;
+		u = unchecked((int)((uint)u >> 8));
 		x[offset + 2] = (byte)u;
-		u >>>= 8;
+		u = unchecked((int)((uint)u >> 8));
 		x[offset + 3] = (byte)u;
 	}
 }

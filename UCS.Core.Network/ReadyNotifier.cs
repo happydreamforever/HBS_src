@@ -10,7 +10,7 @@ namespace UCS.Core.Network
     internal class ReadyNotifier : IDisposable
     {
         private TcpListener _listener;
-        private bool _running;
+        private volatile bool _running;
         private static readonly ManualResetEvent _readyEvent = new ManualResetEvent(false);
 
         public static void SignalReady()
@@ -23,22 +23,23 @@ namespace UCS.Core.Network
             _readyEvent.Reset();
         }
 
-        public void Start()
+        public void Start(int port = 9877)
         {
             _running = true;
-            _listener = new TcpListener(IPAddress.Any, 9877);
+            _listener = new TcpListener(IPAddress.Any, port);
             _listener.Start();
-            Logger.Write("ReadyNotifier: TCP listener started on port 9877");
+            Logger.Write("ReadyNotifier: TCP listener started on port " + ((IPEndPoint)_listener.LocalEndpoint).Port);
             Task.Run(() => AcceptLoop());
         }
 
-        private void AcceptLoop()
+        private async Task AcceptLoop()
         {
             while (_running)
             {
                 try
                 {
-                    TcpClient client = _listener.AcceptTcpClient();
+                    // Async accepts can be cancelled by Stop on Core 3.1/Linux.
+                    TcpClient client = await _listener.AcceptTcpClientAsync().ConfigureAwait(false);
                     Logger.Write("ReadyNotifier: client connected from " + client.Client.RemoteEndPoint);
                     Task.Run(() => HandleClient(client));
                 }

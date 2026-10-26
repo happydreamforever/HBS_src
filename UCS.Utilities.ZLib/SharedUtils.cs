@@ -7,7 +7,7 @@ internal class SharedUtils
 {
 	public static int URShift(int number, int bits)
 	{
-		return number >>> bits;
+		return unchecked((int)((uint)number >> bits));
 	}
 
 	public static int ReadInput(TextReader sourceTextReader, byte[] target, int start, int count)

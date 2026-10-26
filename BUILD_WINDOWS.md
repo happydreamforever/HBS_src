@@ -18,7 +18,7 @@ You need a toolchain that can build `net48` projects.
 ```powershell
 cd D:\Test\Boom\Boom_Server_Client_Source\HBS_src
 dotnet restore HBS.csproj
-dotnet build HBS.csproj -c Release
+dotnet build HBS.csproj -c Release -f net48
 ```
 
 ## Runtime config
@@ -41,7 +41,7 @@ dotnet build HBS.csproj -c Release
 ## Run
 
 ```powershell
-dotnet run --project HBS.csproj -c Release
+dotnet run --project HBS.csproj -c Release -f net48
 ```
 
 Or run compiled output directly:
@@ -52,5 +52,7 @@ Or run compiled output directly:
 
 ## Notes
 
-- If you only have an old .NET Core SDK, build will fail with C# language errors (`/langversion 12.0`).
+- For the .NET Core 3.1 DLL build and try_25 TLS listener, follow
+  [TRY25_TLS_NETCORE31.md](docs/TRY25_TLS_NETCORE31.md).
+- SDK 3.1 builds use the private build-only Roslyn 4.0.1 package for C# 10.
 - Package/dependency DLLs are local references in project root (`EPPlus.dll`, `EntityFramework.dll`, etc.), and are copied into build output.

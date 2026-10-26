@@ -11,6 +11,6 @@ public class verify_16
 		{
 			num |= (x[xoffset + i] ^ y[i]) & 0xFF;
 		}
-		return (1 & (num - 1 >>> 8)) - 1;
+		return (1 & unchecked((int)((uint)(num - 1) >> 8))) - 1;
 	}
 }

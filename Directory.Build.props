@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <!-- File-scoped namespaces and record structs require C# 10. Roslyn 4.0.1
+         still runs on .NET Core 3.1, so SDK 3.1.426 can build this source. -->
+    <LangVersion>10.0</LangVersion>
+  </PropertyGroup>
+  <ItemGroup Condition="$([System.String]::Copy('$(NETCoreSdkVersion)').StartsWith('3.1.'))">
+    <PackageReference Include="Microsoft.Net.Compilers.Toolset" Version="4.0.1" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

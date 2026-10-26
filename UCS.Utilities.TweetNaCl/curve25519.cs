@@ -49,7 +49,7 @@ public class curve25519
 		{
 			num += a[aoffset + i] + b[boffset + i];
 			outv[outvoffset + i] = num & 0xFF;
-			num >>>= 8;
+			num = unchecked((int)((uint)num >> 8));
 		}
 		num += a[aoffset + 31] + b[boffset + 31];
 		outv[outvoffset + 31] = num;
@@ -64,7 +64,7 @@ public class curve25519
 		}
 		int[] b = minusp;
 		add(a, 0, a, 0, b, 0);
-		int num = -((a[aoffset + 31] >>> 7) & 1);
+		int num = -(unchecked((int)((uint)a[aoffset + 31] >> 7)) & 1);
 		for (int j = 0; j < 32; j++)
 		{
 			a[aoffset + j] ^= num & (array[j] ^ a[aoffset + j]);
@@ -116,7 +116,7 @@ public class curve25519
 		int[] array22 = array12;
 		for (int num = 254; num >= 0; num--)
 		{
-			int num2 = (e[num / 8] & 0xFF) >>> (num & 7);
+			int num2 = unchecked((int)((uint)(e[num / 8] & 0xFF) >> (num & 7)));
 			num2 &= 1;
 			select(array3, array4, array2, array, num2);
 			add(array7, 0, array3, 0, b, 32);
@@ -171,16 +171,16 @@ public class curve25519
 		{
 			num += 121665 * a[i];
 			outv[i] = num & 0xFF;
-			num >>>= 8;
+			num = unchecked((int)((uint)num >> 8));
 		}
 		num += 121665 * a[31];
 		outv[31] = num & 0x7F;
-		num = 19 * (num >>> 7);
+		num = 19 * unchecked((int)((uint)num >> 7));
 		for (i = 0; i < 31; i++)
 		{
 			num += outv[i];
 			outv[i] = num & 0xFF;
-			num >>>= 8;
+			num = unchecked((int)((uint)num >> 8));
 		}
 		num += outv[i];
 		outv[i] = num;
@@ -314,16 +314,16 @@ public class curve25519
 		{
 			num += a[aoffset + i];
 			a[aoffset + i] = num & 0xFF;
-			num >>>= 8;
+			num = unchecked((int)((uint)num >> 8));
 		}
 		num += a[aoffset + 31];
 		a[aoffset + 31] = num & 0x7F;
-		num = 19 * (num >>> 7);
+		num = 19 * unchecked((int)((uint)num >> 7));
 		for (int j = 0; j < 31; j++)
 		{
 			num += a[aoffset + j];
 			a[aoffset + j] = num & 0xFF;
-			num >>>= 8;
+			num = unchecked((int)((uint)num >> 8));
 		}
 		num += a[aoffset + 31];
 		a[aoffset + 31] = num;
@@ -336,7 +336,7 @@ public class curve25519
 		{
 			num += a[aoffset + i] + 65280 - b[boffset + i];
 			outv[outvoffset + i] = num & 0xFF;
-			num >>>= 8;
+			num = unchecked((int)((uint)num >> 8));
 		}
 		num += a[aoffset + 31] - b[boffset + 31];
 		outv[outvoffset + 31] = num;

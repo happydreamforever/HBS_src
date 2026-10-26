@@ -18,6 +18,13 @@ internal class Logger
 
 	private static readonly SemaphoreSlim _fileLock = new SemaphoreSlim(1);
 
+	static Logger()
+	{
+		// Program logs its build markers before Loader constructs a Logger.
+		// Create the directory before those async writes on a fresh publish.
+		Directory.CreateDirectory("Logs");
+	}
+
 	public Logger()
 	{
 		if (getlevel > 2)
@@ -173,7 +180,13 @@ internal class Logger
 
 	public static void WriteCenter(string _String)
 	{
-		Console.SetCursorPosition((Console.WindowWidth - _String.Length) / 2, Console.CursorTop);
+		// Cursor queries can read stdin, including on a background Unix job.
+		if (Environment.OSVersion.Platform != PlatformID.Win32NT || Console.IsOutputRedirected)
+		{
+			Console.WriteLine(_String);
+			return;
+		}
+		Console.SetCursorPosition(Math.Max(0, (Console.WindowWidth - _String.Length) / 2), Console.CursorTop);
 		Console.WriteLine(_String);
 		Console.SetCursorPosition(Console.CursorLeft, Console.CursorTop);
 	}

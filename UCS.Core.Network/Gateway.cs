@@ -9,8 +9,11 @@ using UCS.Packets;
 
 namespace UCS.Core.Network;
 
-internal class Gateway
+internal class Gateway : IDisposable
 {
+	private readonly HbsTlsOptions _tlsOptions;
+	private readonly HbsTlsAdapter _tlsAdapter;
+	private int _stopping;
 	internal int ConnectedSockets;
 
 	internal Socket Listener;
@@ -23,8 +26,9 @@ internal class Gateway
 
 	internal SocketAsyncEventArgsPool WritePool;
 
-	internal Gateway()
+	internal Gateway(HbsTlsOptions tlsOptions = null)
 	{
+		_tlsOptions = tlsOptions;
 		ReadPool = new SocketAsyncEventArgsPool();
 		WritePool = new SocketAsyncEventArgsPool();
 		Initialize();
@@ -35,8 +39,22 @@ internal class Gateway
 			Blocking = false,
 			NoDelay = true
 		};
-		Listener.Bind(new IPEndPoint(IPAddress.Any, Utils.ParseConfigInt("ServerPort")));
-		Listener.Listen(200);
+		try
+		{
+			Listener.Bind(new IPEndPoint(IPAddress.Any, Utils.ParseConfigInt("ServerPort")));
+			Listener.Listen(200);
+			if (tlsOptions != null)
+			{
+				_tlsAdapter = new HbsTlsAdapter(this, tlsOptions);
+				_tlsAdapter.Start();
+			}
+		}
+		catch
+		{
+			Listener.Dispose();
+			_tlsAdapter?.Dispose();
+			throw;
+		}
 		Logger.Say();
 		Logger.Say($"UBS has been started on {Listener.LocalEndPoint} in {Program._Stopwatch.ElapsedMilliseconds} Milliseconds !");
 		Program._Stopwatch.Stop();
@@ -61,17 +79,24 @@ internal class Gateway
 
 	internal void StartAccept(SocketAsyncEventArgs AcceptEvent)
 	{
+		if (Volatile.Read(ref _stopping) != 0) return;
 		AcceptEvent.AcceptSocket = null;
-		if (!Listener.AcceptAsync(AcceptEvent))
+		try
 		{
-			ProcessAccept(AcceptEvent);
+			if (!Listener.AcceptAsync(AcceptEvent)) ProcessAccept(AcceptEvent);
 		}
+		catch (ObjectDisposedException) when (Volatile.Read(ref _stopping) != 0) { }
 	}
 
 	internal void ProcessAccept(SocketAsyncEventArgs AsyncEvent)
 	{
+		if (Volatile.Read(ref _stopping) != 0)
+		{
+			AsyncEvent.AcceptSocket?.Dispose();
+			return;
+		}
 		Socket Socket = AsyncEvent.AcceptSocket;
-		if (Socket.Connected && AsyncEvent.SocketError == SocketError.Success)
+		if (Socket != null && Socket.Connected && AsyncEvent.SocketError == SocketError.Success)
 		{
 			Logger.Write($"New client connected -> {((IPEndPoint)Socket.RemoteEndPoint).Address}");
 			SocketAsyncEventArgs ReadEvent = ReadPool.Dequeue();
@@ -100,11 +125,12 @@ internal class Gateway
 					}
 				});
 			}
+			else Socket.Dispose();
 		}
 		else
 		{
 			Logger.Write("Not connected or error at ProcessAccept.");
-			Socket.Close(5);
+			Socket?.Close(5);
 		}
 		StartAccept(AsyncEvent);
 	}
@@ -148,8 +174,26 @@ internal class Gateway
 	internal void Disconnect(SocketAsyncEventArgs AsyncEvent)
 	{
 		Token token = AsyncEvent.UserToken as Token;
-		ResourcesManager.DropClient(token.Device);
-		ReadPool.Enqueue(AsyncEvent);
+		if (token == null) return;
+		if (token.Device.TlsConnection != null)
+		{
+			// The listener's Closed callback owns TLS device/args cleanup.
+			token.Aborting = true;
+			token.Device.TlsConnection.Dispose();
+			return;
+		}
+		if (Interlocked.Exchange(ref token.Disconnected, 1) != 0) return;
+		token.Aborting = true;
+		try
+		{
+			token.Device.Socket.Dispose();
+			ResourcesManager.DropClient(token.Device);
+		}
+		finally
+		{
+			Interlocked.Decrement(ref ConnectedSockets);
+			ReadPool.Enqueue(AsyncEvent);
+		}
 	}
 
 	internal void OnAcceptCompleted(object Sender, SocketAsyncEventArgs AsyncEvent)
@@ -159,6 +203,13 @@ internal class Gateway
 
 	internal void Send(Message Message)
 	{
+		if (Message.Device.TlsConnection != null)
+		{
+			byte[] packet = Message.ToBytes;
+			Message.Device.TlsConnection.Send(packet, Message.Offset, packet.Length - Message.Offset);
+			Message.Offset = packet.Length;
+			return;
+		}
 		Device device = Message.Device;
 		lock (device.SendSyncRoot)
 		{
@@ -263,5 +314,18 @@ internal class Gateway
 			return;
 		}
 		PumpSends(message.Device, AsyncEvent);
+	}
+
+	public void Dispose()
+	{
+		if (Interlocked.Exchange(ref _stopping, 1) != 0) return;
+		Listener?.Dispose();
+		try
+		{
+			_tlsAdapter?.Dispose();
+			foreach (Device device in ResourcesManager.GetConnectedClients())
+				if (device.Token != null) Disconnect(device.Token.Args);
+		}
+		finally { _tlsOptions?.Dispose(); }
 	}
 }

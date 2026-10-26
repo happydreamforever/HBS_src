@@ -3,14 +3,14 @@
     <AssemblyName>HBS</AssemblyName>
     <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net48</TargetFramework>
+    <TargetFrameworks>net48;netcoreapp3.1</TargetFrameworks>
     <PlatformTarget>x64</PlatformTarget>
-    <LangVersion>12.0</LangVersion>
+    <LangVersion>10.0</LangVersion>
     <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
-    <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
-    <!-- Old net8 test output can survive a branch update because bin/obj are
+    <AutoGenerateBindingRedirects Condition="'$(TargetFramework)' == 'net48'">true</AutoGenerateBindingRedirects>
+    <GenerateBindingRedirectsOutputType Condition="'$(TargetFramework)' == 'net48'">true</GenerateBindingRedirectsOutputType>
+    <!-- Old test output can survive a branch update because bin/obj are
          ignored by Git. Keep every nested build/test tree out of this SDK
          project's implicit Compile, None, and assembly candidate globs. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);tests/**;**/bin/**;**/obj/**</DefaultItemExcludes>
@@ -21,7 +21,7 @@
       <HintPath>Newtonsoft.Json.dll</HintPath>
       <Private>true</Private>
     </Reference>
-    <Reference Include="EPPlus">
+    <Reference Include="EPPlus" Condition="'$(TargetFramework)' == 'net48'">
       <HintPath>EPPlus.dll</HintPath>
       <Private>true</Private>
     </Reference>
@@ -43,12 +43,14 @@
          below. PreserveNewest, so runtime-only files survive. -->
     <None Update="Config/**/*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </None>
     <!-- server.properties is machine tuning (database, port, ip): it is seeded
          into bin once by SeedConfigServerProperties below and never rewritten
          by a rebuild, so a tuned copy survives every pull and rebuild. -->
     <None Update="Config/server.properties">
       <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+      <CopyToPublishDirectory>Never</CopyToPublishDirectory>
     </None>
     <!-- The server reads Gamefiles from its working directory (the csv tables,
          the npc and level bases), so the whole tree has to reach bin next to
@@ -56,6 +58,7 @@
          rule a clean build starts and dies at csv/buildings.csv. -->
     <None Update="Gamefiles/**/*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </None>
     <!-- Runtime data read by message encoders relative to the working
          directory: ClientAvatar.Encode (test_values.json), AllianceStream-
@@ -92,19 +95,31 @@
        when there is none: PreserveNewest would overwrite the machine's copy
        whenever the repo file is newer (that is what the Never rule above
        removes from the standard copy pass). -->
-  <Target Name="SeedConfigServerProperties" AfterTargets="Build" Condition="!Exists('$(OutDir)Config\server.properties')">
+  <Target Name="SeedConfigServerProperties" AfterTargets="Build" Condition="'$(TargetFramework)' != '' and !Exists('$(OutDir)Config\server.properties')">
     <Copy SourceFiles="Config/server.properties" DestinationFiles="$(OutDir)Config\server.properties" />
   </Target>
 
+  <Target Name="SeedPublishedServerProperties" AfterTargets="Publish" Condition="!Exists('$(PublishDir)Config/server.properties')">
+    <Copy SourceFiles="Config/server.properties" DestinationFiles="$(PublishDir)Config/server.properties" />
+  </Target>
+
   <ItemGroup>
-    <PackageReference Include="MongoDB.Driver" Version="2.21.2" />
+    <PackageReference Include="MongoDB.Driver" Version="2.22.0" />
     <PackageReference Include="StackExchange.Redis" Version="2.2.88" />
   </ItemGroup>
 
-  <Target Name="ExcludePublishLinuxReferences" BeforeTargets="ResolveAssemblyReferences">
+  <ItemGroup Condition="'$(TargetFramework)' == 'netcoreapp3.1'">
+    <!-- Compatibility types used by the bundled legacy JSON/SQL/Excel DLLs. -->
+    <PackageReference Include="System.Security.Permissions" Version="5.0.0" />
+    <!-- The bundled EPPlus DLL requires .NET 8-era dependencies. The base
+         editor only needs worksheet reads; use its .NET Standard build. -->
+    <PackageReference Include="EPPlus" Version="4.5.3.3" />
+  </ItemGroup>
+
+  <Target Name="ExcludePublishLinuxReferences" BeforeTargets="ResolveAssemblyReferences" Condition="'$(TargetFramework)' == 'net48'">
     <ItemGroup>
       <ReferencePath Remove="@(ReferencePath)" Condition="$([System.String]::Copy('%(FullPath)').Contains('publish-linux'))" />
-      <ReferencePath Remove="@(ReferencePath)" Condition="$([System.String]::Copy('%(FullPath)').Contains('\net8.0\'))" />
+      <ReferencePath Remove="@(ReferencePath)" Condition="$([System.String]::Copy('%(FullPath)').Contains('\netcoreapp3.1\'))" />
     </ItemGroup>
   </Target>
 </Project>

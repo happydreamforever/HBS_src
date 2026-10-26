@@ -1,0 +1,35 @@
+{
+  "branch": "feat/try25-tls-netcore31",
+  "publish": "/home/dev/codes/boom/workspace/HBS_src/bin/Release/netcoreapp3.1/try25-publish",
+  "dll_sha256": "ee90cab966c7b2b821cd8c5daeef65458375e17b46c7da1cc5137b6f1d1ed5fd",
+  "temporary_state_only": true,
+  "authenticated_player_gameplay_tested": false,
+  "service": {
+    "transient_user_unit": "hbs-try25-smoke-1656760.service",
+    "tls12_and_raw_handshakes": true,
+    "web_api_and_notifiers": true,
+    "controlling_terminal": false,
+    "stdin": "/dev/null",
+    "nofile_soft_limit": 65536,
+    "automatic_restart_on_failure": true,
+    "systemctl_restart": true,
+    "systemctl_stop_exit_code": 0,
+    "all_listeners_closed": true
+  },
+  "daemon": {
+    "launcher_shell_exited": true,
+    "controlling_terminal": false,
+    "tls12_and_raw_handshakes": true,
+    "web_api_and_notifiers": true,
+    "sighup_survived": true,
+    "periodic_cleanup_survived": true,
+    "sigterm_shutdown_complete": true,
+    "all_listeners_closed": true
+  },
+  "test_processes_stopped": true,
+  "production_service_installed_or_enabled": false,
+  "verification_date": "2026-10-25",
+  "host": "Ubuntu 24.04 x64",
+  "runtime": "Microsoft.NETCore.App 3.1.32",
+  "systemd_version": "255.4"
+}

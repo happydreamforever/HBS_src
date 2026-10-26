@@ -129,17 +129,17 @@ public class hsalsa20
 
 	internal static int rotate(int u, int c)
 	{
-		return (u << c) | (u >>> 32 - c);
+		return (u << c) | unchecked((int)((uint)u >> (32 - c)));
 	}
 
 	internal static void store_littleendian(byte[] x, int offset, int u)
 	{
 		x[offset] = (byte)u;
-		u >>>= 8;
+		u = unchecked((int)((uint)u >> 8));
 		x[offset + 1] = (byte)u;
-		u >>>= 8;
+		u = unchecked((int)((uint)u >> 8));
 		x[offset + 2] = (byte)u;
-		u >>>= 8;
+		u = unchecked((int)((uint)u >> 8));
 		x[offset + 3] = (byte)u;
 	}
 }

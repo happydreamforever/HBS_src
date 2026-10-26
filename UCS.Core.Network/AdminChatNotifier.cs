@@ -13,7 +13,7 @@ namespace UCS.Core.Network
     internal class AdminChatNotifier : IDisposable
     {
         private TcpListener _listener;
-        private bool _running;
+        private volatile bool _running;
         private readonly int _port;
         private readonly ConcurrentDictionary<string, TcpClient> _clients = new ConcurrentDictionary<string, TcpClient>();
         private static readonly string _connectionString = "server=localhost;port=3306;user id=root;CharSet=utf8mb4;database=ubsdb";
@@ -32,13 +32,13 @@ namespace UCS.Core.Network
             Task.Run(() => AcceptLoop());
         }
 
-        private void AcceptLoop()
+        private async Task AcceptLoop()
         {
             while (_running)
             {
                 try
                 {
-                    TcpClient client = _listener.AcceptTcpClient();
+                    TcpClient client = await _listener.AcceptTcpClientAsync().ConfigureAwait(false);
                     string clientId = client.Client.RemoteEndPoint.ToString();
                     _clients.TryAdd(clientId, client);
                     Logger.Write("AdminChatNotifier: client connected from " + clientId);
@@ -188,6 +188,8 @@ namespace UCS.Core.Network
             _running = false;
             foreach (var client in _clients)
             {
+                // Core 3.1/Linux needs Shutdown to interrupt a blocking ReadLine.
+                try { client.Value.Client.Shutdown(SocketShutdown.Both); } catch { }
                 try { client.Value.Close(); } catch { }
             }
             _clients.Clear();

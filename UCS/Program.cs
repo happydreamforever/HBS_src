@@ -18,7 +18,21 @@ internal class Program
 
 	public static string Version = string.Empty;
 
-	internal static void Main()
+	internal static int Main()
+	{
+		try
+		{
+			Run();
+			return 0;
+		}
+		catch (Exception ex)
+		{
+			Console.Error.WriteLine("Server startup failed: " + ex.Message);
+			return 1;
+		}
+	}
+
+	private static void Run()
 	{
 		IntPtr Handle = IntPtr.Zero;
 		if (Environment.OSVersion.Platform == PlatformID.Win32NT)
@@ -50,7 +64,7 @@ internal class Program
 		{
 			SetLayeredWindowAttributes(Handle, 0u, 227, 2u);
 		}
-		Console.Title = Title + OP;
+		UpdateTitle();
 		Logger.Say();
 		Console.ForegroundColor = ConsoleColor.Green;
 		Logger.WriteCenter(" ____ ___.__   __                                                  ");
@@ -84,25 +98,66 @@ internal class Program
 		Logger.Say("Preparing Server...\n");
 		Logger.Write("Coop spectate build 13: retreat at 30s, then 10s of playable retreat time before live replay completion.");
 		Resources.Initialize();
+		// Keep running when stdin is redirected or this is a background job.
+		using (var shutdown = new ManualResetEventSlim(false))
+		using (var stopped = new ManualResetEventSlim(false))
+		{
+			ConsoleCancelEventHandler handler = (sender, args) => { args.Cancel = true; shutdown.Set(); };
+			Console.CancelKeyPress += handler;
+#if NETCOREAPP3_1
+			// Core 3.1 handles SIGTERM through ProcessExit (the same mechanism as
+			// its Generic Host). Let the main thread stop listeners/save players.
+			EventHandler exiting = (sender, args) =>
+			{
+				Console.Error.WriteLine("Server received process exit; stopping listeners.");
+				shutdown.Set();
+				if (stopped.Wait(TimeSpan.FromSeconds(20))) Environment.ExitCode = 0;
+			};
+			AppDomain.CurrentDomain.ProcessExit += exiting;
+#endif
+			try { shutdown.Wait(); }
+			finally
+			{
+				try
+				{
+					Console.Error.WriteLine("Server shutdown started.");
+					Resources.Gateway.Dispose();
+					Resources.ReadyNotifier.Stop();
+					Resources.AdminChatNotifier.Stop();
+					if (Utils.ParseConfigBoolean("UseWebAPI"))
+						UCS.WebAPI.API.Stop();
+					Console.Error.WriteLine("Server shutdown complete.");
+				}
+				finally
+				{
+					Console.CancelKeyPress -= handler;
+#if NETCOREAPP3_1
+					AppDomain.CurrentDomain.ProcessExit -= exiting;
+#endif
+					stopped.Set();
+				}
+			}
+		}
 	}
 
 	public static void UpdateTitle()
 	{
-		Console.Title = Title + OP;
+		// Unix console title/cursor helpers can read a terminal response and
+		// suspend a background job. Titles are only used on a Windows console.
+		if (Environment.OSVersion.Platform == PlatformID.Win32NT && !Console.IsOutputRedirected)
+			Console.Title = Title + OP;
 	}
 
 	public static void TitleU()
 	{
-		string title = Title;
-		int num = ++OP;
-		Console.Title = title + num;
+		Interlocked.Increment(ref OP);
+		UpdateTitle();
 	}
 
 	public static void TitleD()
 	{
-		string title = Title;
-		int num = --OP;
-		Console.Title = title + num;
+		Interlocked.Decrement(ref OP);
+		UpdateTitle();
 	}
 
 	[DllImport("user32.dll")]

@@ -163,7 +163,7 @@ internal sealed class InflateBlocks
 				}
 				int num6 = num3 & 7;
 				last = num6 & 1;
-				switch ((uint)(num6 >>> 1))
+				switch (((uint)num6 >> 1))
 				{
 				case 0u:
 					num3 >>= 3;

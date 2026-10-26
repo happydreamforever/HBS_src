@@ -455,7 +455,7 @@ internal sealed class DeflateManager
 			bi_buf |= (short)((value << bi_valid) & 0xFFFF);
 			pending[pendingCount++] = (byte)bi_buf;
 			pending[pendingCount++] = (byte)(bi_buf >> 8);
-			bi_buf = (short)(value >>> Buf_size - bi_valid);
+			bi_buf = unchecked((short)((uint)value >> (Buf_size - bi_valid)));
 			bi_valid += length - Buf_size;
 		}
 		else

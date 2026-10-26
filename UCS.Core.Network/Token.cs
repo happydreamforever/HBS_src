@@ -8,6 +8,7 @@ namespace UCS.Core.Network;
 internal class Token
 {
 	internal bool Aborting;
+	internal int Disconnected;
 
 	internal SocketAsyncEventArgs Args;
 

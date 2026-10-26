@@ -83,7 +83,7 @@ public class poly1305
 		{
 			num += h[i] + c[i];
 			h[i] = num & 0xFF;
-			num >>>= 8;
+			num = unchecked((int)((uint)num >> 8));
 		}
 	}
 
@@ -95,7 +95,7 @@ public class poly1305
 			array[i] = h[i];
 		}
 		add(h, minusp);
-		int num = -(h[16] >>> 7);
+		int num = -unchecked((int)((uint)h[16] >> 7));
 		for (int j = 0; j < 17; j++)
 		{
 			h[j] ^= num & (array[j] ^ h[j]);
@@ -132,16 +132,16 @@ public class poly1305
 		{
 			num += h[i];
 			h[i] = num & 0xFF;
-			num >>>= 8;
+			num = unchecked((int)((uint)num >> 8));
 		}
 		num += h[16];
 		h[16] = num & 3;
-		num = 5 * (num >>> 2);
+		num = 5 * unchecked((int)((uint)num >> 2));
 		for (int j = 0; j < 16; j++)
 		{
 			num += h[j];
 			h[j] = num & 0xFF;
-			num >>>= 8;
+			num = unchecked((int)((uint)num >> 8));
 		}
 		num += h[16];
 		h[16] = num;

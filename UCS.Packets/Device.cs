@@ -48,6 +48,7 @@ internal class Device
 	internal State PlayerState = State.DISCONNECTED;
 
 	internal Socket Socket;
+	internal Boom.Connection.GameTlsConnection TlsConnection;
 
 	internal IntPtr SocketHandle;
 
@@ -141,7 +142,8 @@ internal class Device
 
 	public byte _AddBool_BoolCounter;
 
-	internal bool Connected => Socket.Connected && (!Socket.Poll(1000, SelectMode.SelectRead) || Socket.Available != 0);
+	internal bool Connected => TlsConnection != null ? TlsConnection.IsConnected
+		: Socket.Connected && (!Socket.Poll(1000, SelectMode.SelectRead) || Socket.Available != 0);
 
 	public Device(Socket so)
 	{
@@ -160,6 +162,7 @@ internal class Device
 
 	public bool IsClientSocketConnected()
 	{
+		if (TlsConnection != null) return TlsConnection.IsConnected;
 		try
 		{
 			return (!Socket.Poll(1000, SelectMode.SelectRead) || Socket.Available != 0) && Socket.Connected;

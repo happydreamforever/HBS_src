@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text;
 using Newtonsoft.Json.Linq;
 using OfficeOpenXml;
@@ -272,7 +273,8 @@ public class BaseEditorManager
 		FileInfo newFile = new FileInfo(file_path);
 		using ExcelPackage excelPackage = new ExcelPackage(newFile);
 		Logger.WriteDebug($"Worksheet count: {excelPackage.Workbook.Worksheets.Count}");
-		ExcelWorksheet excelWorksheet = excelPackage.Workbook.Worksheets[sheet_index];
+		// EPPlus versions differ in whether the indexer starts at zero or one.
+		ExcelWorksheet excelWorksheet = excelPackage.Workbook.Worksheets.ElementAt(sheet_index);
 		int rows = excelWorksheet.Dimension.Rows;
 		int columns = excelWorksheet.Dimension.Columns;
 		string[,] array = new string[rows, columns];
