@@ -14,6 +14,7 @@ using UCS.Database;
 using UCS.Core.Network;
 using UCS.Helpers;
 using UCS.Logic.Clan;
+using UCS.Logic.Manager;
 using UCS.Packets;
 using UCS.Packets.Messages.Server;
 
@@ -363,6 +364,50 @@ internal class API
 				{ "base", sabotageBase.ToString() },
 				{ "heal", sabotageHeal },
 				{ "result", sabotageOutcome }
+			});
+			return;
+		}
+
+		// User search (branch feat/user-search): scan the ranking pool by name
+		// and store the matches for THIS searcher — the next 14404 they send is
+		// hijacked (AskForAvatarLocalRankingListMessage) to render them on the
+		// High-Scores Local tab with a working Visit. player= keys the store to
+		// the searcher's own id (the Java dialog reads it from boomsm_login).
+		if (route == "usersearch" && request.Method == "GET")
+		{
+			Dictionary<string, string> query = ParseQueryString(queryString);
+			if (!query.TryGetValue("q", out string searchQuery) || string.IsNullOrWhiteSpace(searchQuery))
+			{
+				WriteJson(stream, 400, new JObject { { "error", "q query parameter required (e.g. ?player=103207&q=omm)" } });
+				return;
+			}
+			long searcherId = 0;
+			if (query.TryGetValue("player", out string searcherText))
+			{
+				long.TryParse(searcherText, out searcherId);
+			}
+			List<AvatarRankingEntryData> matches = RankingListManager.SearchByName(searchQuery, UserSearchStore.MaxResults);
+			UserSearchStore.Store(searcherId, matches.Select(m => m.PlayerID).ToList());
+			Logger.Write($"[UserSearch] api: '{searchQuery.Trim()}' by player {searcherId} -> {matches.Count} matches " +
+				$"(stored; their next 14404 serves them for {UserSearchStore.TtlSeconds}s).");
+			JArray rows = new JArray();
+			foreach (AvatarRankingEntryData match in matches)
+			{
+				rows.Add(new JObject
+				{
+					{ "userId", match.PlayerID },
+					{ "name", match.PlayerName },
+					{ "level", match.Level },
+					{ "vp", match.Score },
+					{ "alliance", match.AllianceName ?? "" }
+				});
+			}
+			WriteJson(stream, 200, new JObject
+			{
+				{ "query", searchQuery.Trim() },
+				{ "count", matches.Count },
+				{ "hint", "open High Scores -> Local tab within 5 minutes to see these rows (Visit works)" },
+				{ "matches", rows }
 			});
 			return;
 		}

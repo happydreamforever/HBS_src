@@ -25,6 +25,12 @@ internal class AvatarRankingListMessage : Message
 
 	public List<long> AvatarIds;
 
+	// User search (branch feat/user-search): when set, the reply carries these
+	// players INSTEAD of the RankingType selection (see BuildEntriesForIds).
+	// RankingType stays at the caller's value so the client renders the rows on
+	// the tab that asked — the hijacked Local tab keeps type 0.
+	public List<long> SearchResults;
+
 	public AvatarRankingListMessage(Device client)
 		: base(client)
 	{
@@ -36,7 +42,9 @@ internal class AvatarRankingListMessage : Message
 		List<AvatarRankingEntryData> entries;
 		try
 		{
-			entries = RankingListManager.BuildEntries(RankingType, AllianceId, AvatarIds);
+			entries = SearchResults != null
+				? RankingListManager.BuildEntriesForIds(SearchResults)
+				: RankingListManager.BuildEntries(RankingType, AllianceId, AvatarIds);
 		}
 		catch (System.Exception ex)
 		{
@@ -69,11 +77,14 @@ internal class AvatarRankingListMessage : Message
 			}
 		}
 		Data.AddInt(RankingType);
-		// Wire-truth log for the High Scores hang: dumps the exact payload the
-		// client must parse (count / RankingType / first entries / full hex), so
-		// a misparse can be replayed offline against the client's decode.
+		// Wire-truth log for the High Scores hang diagnosis (count / RankingType /
+		// first entries, so a misparse can be recognized in the log). The full
+		// payload-hex line this used to also dump was removed on feat/user-search:
+		// hexing a 100-entry payload cost ~28s of encode time on the game's
+		// network thread (measured live 11/03 — tabs lagged half a minute behind
+		// their taps), and the hang itself was already fixed by MaxEntries=100.
 		Logger.Write($"[Rankings] 24403 encode: type={RankingType} entries={entries.Count} bytes={Data.Count} " +
+			(SearchResults != null ? "(user-search results) " : "") +
 			$"first={string.Join(" | ", entries.Take(3).Select(e => $"#{e.Order} {e.PlayerName}(id={e.PlayerID},vp={e.Score},lvl={e.Level},n1={e.NumberOnePosCounter})"))}");
-		Logger.Write($"[Rankings] 24403 payload hex: {BitConverter.ToString(Data.ToArray())}");
 	}
 }

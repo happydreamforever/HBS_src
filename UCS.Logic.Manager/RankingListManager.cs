@@ -96,23 +96,75 @@ internal static class RankingListManager
 		for (int i = 0; i < ordered.Count; i++)
 		{
 			PlayerSnapshot snapshot = ordered[i];
-			entries.Add(new AvatarRankingEntryData
-			{
-				PlayerID = snapshot.PlayerID,
-				PlayerName = snapshot.PlayerName,
-				Order = i + 1,
-				Score = megabase ? snapshot.MegabaseScore : snapshot.VictoryPoint,
-				PreviousOrder = i + 1,
-				Level = snapshot.AvatarLevel,
-				NumberOnePosCounter = snapshot.NumberOnePosCounter,
-				VisitPlayerID = snapshot.PlayerID,
-				Region = "CN",
-				AllianceID = snapshot.AllianceID,
-				AllianceName = snapshot.AllianceName,
-				AllianceBadgeData = snapshot.AllianceBadgeData
-			});
+			entries.Add(ToEntry(snapshot, i + 1, megabase ? snapshot.MegabaseScore : snapshot.VictoryPoint));
 		}
 		return entries;
+	}
+
+	// User search (branch feat/user-search): the WebAPI /api/usersearch scans
+	// the same snapshot pool the leaderboards walk. Ordering is relevance-based
+	// — exact name, then prefix, then substring, ties broken by VP — so the
+	// best match leads the tab. cap <= 0 falls back to the leaderboard cap.
+	internal static List<AvatarRankingEntryData> SearchByName(string query, int cap)
+	{
+		List<AvatarRankingEntryData> empty = new List<AvatarRankingEntryData>();
+		if (string.IsNullOrWhiteSpace(query))
+		{
+			return empty;
+		}
+		string needle = query.Trim();
+		bool Exact(PlayerSnapshot s) => string.Equals(s.PlayerName, needle, StringComparison.OrdinalIgnoreCase);
+		bool Prefix(PlayerSnapshot s) => s.PlayerName.StartsWith(needle, StringComparison.OrdinalIgnoreCase);
+		bool Contains(PlayerSnapshot s) => s.PlayerName.IndexOf(needle, StringComparison.OrdinalIgnoreCase) >= 0;
+		return LoadSnapshots()
+			.Where(s => Exact(s) || Prefix(s) || Contains(s))
+			.OrderByDescending(s => Exact(s) ? 3 : Prefix(s) ? 2 : 1)
+			.ThenByDescending(s => s.VictoryPoint)
+			.ThenBy(s => s.PlayerID)
+			.Take(cap > 0 ? cap : MaxEntries)
+			.Select((s, i) => ToEntry(s, i + 1, s.VictoryPoint))
+			.ToList();
+	}
+
+	// Answers the hijacked 14404 with the stored search matches, preserving the
+	// relevance order they were stored in. Missing saves are skipped; the score
+	// column shows VP like the tab normally does (the reply keeps RankingType
+	// 0, so the Local tab renders the rows unchanged).
+	internal static List<AvatarRankingEntryData> BuildEntriesForIds(List<long> ids)
+	{
+		List<AvatarRankingEntryData> entries = new List<AvatarRankingEntryData>(ids?.Count ?? 0);
+		if (ids == null || ids.Count == 0)
+		{
+			return entries;
+		}
+		Dictionary<long, PlayerSnapshot> byId = LoadSnapshots().ToDictionary(s => s.PlayerID);
+		foreach (long id in ids)
+		{
+			if (byId.TryGetValue(id, out PlayerSnapshot snapshot))
+			{
+				entries.Add(ToEntry(snapshot, entries.Count + 1, snapshot.VictoryPoint));
+			}
+		}
+		return entries;
+	}
+
+	private static AvatarRankingEntryData ToEntry(PlayerSnapshot snapshot, int order, int score)
+	{
+		return new AvatarRankingEntryData
+		{
+			PlayerID = snapshot.PlayerID,
+			PlayerName = snapshot.PlayerName,
+			Order = order,
+			Score = score,
+			PreviousOrder = order,
+			Level = snapshot.AvatarLevel,
+			NumberOnePosCounter = snapshot.NumberOnePosCounter,
+			VisitPlayerID = snapshot.PlayerID,
+			Region = "CN",
+			AllianceID = snapshot.AllianceID,
+			AllianceName = snapshot.AllianceName,
+			AllianceBadgeData = snapshot.AllianceBadgeData
+		};
 	}
 
 	// Reads the ranking-relevant fields straight from Mongo player records (a full
@@ -120,7 +172,35 @@ internal static class RankingListManager
 	// never needs). Alliance membership is reconciled against the alliance store
 	// the same way LoadFromJSONHBSimple does, so kicked/renamed task forces
 	// show up correctly.
+	//
+	// The scan is expensive (~3.2k avatar reads + an alliance lookup each) and
+	// every ranking wire pays it: the login auto-fires 14403 AND prefetches
+	// 14404, so a fresh login ran three concurrent scans and each took 15s+ —
+	// both the tab lag seen 11/03 and the user-search client timeouts trace
+	// here, not just to the (since removed) payload-hex logging. Cache the pool
+	// for a short window; callers only read it, sharing is safe. A renamed/new
+	// player shows up within the TTL, which is fine for a leaderboard.
+	private static List<PlayerSnapshot> SnapshotCache;
+	private static DateTime SnapshotCacheAt = DateTime.MinValue;
+	private static readonly object SnapshotLock = new object();
+
+	private const int SnapshotCacheSeconds = 30;
+
 	private static List<PlayerSnapshot> LoadSnapshots()
+	{
+		lock (SnapshotLock)
+		{
+			if (SnapshotCache != null && (DateTime.UtcNow - SnapshotCacheAt).TotalSeconds < SnapshotCacheSeconds)
+			{
+				return SnapshotCache;
+			}
+			SnapshotCache = ReadSnapshots();
+			SnapshotCacheAt = DateTime.UtcNow;
+			return SnapshotCache;
+		}
+	}
+
+	private static List<PlayerSnapshot> ReadSnapshots()
 	{
 		List<PlayerSnapshot> snapshots = new List<PlayerSnapshot>();
 		foreach (string avatarJson in GameStateStore.ReadPlayerAvatars())
