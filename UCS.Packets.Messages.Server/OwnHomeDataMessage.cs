@@ -141,6 +141,9 @@ internal class OwnHomeDataMessage : Message
 				$"{Device.Player.Avatar.UserID}'s home (the Trader uses slots 3 and 4).");
 		}
 
+		// The daily reward ship: converts a cargo slot once per calendar day.
+		DailyRewardShipService.EnsureDailyShipToken(ships, Device.Player.Avatar.UserID, ref homeChanged);
+
 		if (homeChanged)
 		{
 			PlayerSaveMysqlMirror.Save(Device.Player);

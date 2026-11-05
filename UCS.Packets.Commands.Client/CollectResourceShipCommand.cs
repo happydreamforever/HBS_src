@@ -39,11 +39,19 @@ internal class CollectResourceShipCommand : Command
 			case CoopRewardCollectionStatus.Collected:
 				return;
 			case CoopRewardCollectionStatus.NotCoopShip:
-				// The inspected run/HBS_src handler has no implementation for other
-				// ship types. Retain the working daily/cargo branch here when merging
-				// this file into a newer branch.
+				// Rewardtype 1 = the daily reward ship: grant the rank-tier daily
+				// bundle (ranks.csv) for the picked card and re-arm the slot for
+				// tomorrow.
+				if (DailyRewardShipService.TryCollect(
+						Device,
+						ResourceShipObjectId,
+						ChoiceIndex,
+						out string dailyFailure))
+				{
+					return;
+				}
 				Logger.WriteDebug(
-					$"CollectResourceShipCommand: ship {ResourceShipObjectId} is not rewardtype 2");
+					$"CollectResourceShipCommand: daily ship {ResourceShipObjectId} not collected ({dailyFailure}).");
 				return;
 			default:
 				Logger.WriteDebug(
