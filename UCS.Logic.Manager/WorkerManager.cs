@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Threading.Tasks;
 
 namespace UCS.Logic.Manager;
 
@@ -67,10 +66,11 @@ internal class WorkerManager
 	{
 		GameObject shortestTaskGO = null;
 		int shortestGOTime = 0;
-		int currentGOTime;
-		Parallel.ForEach(m_vGameObjectReferences, delegate(GameObject go)
+		// A player's short builder list does not justify ThreadPool partitioning.
+		// The old Parallel.ForEach also raced on all three selection variables.
+		foreach (GameObject go in m_vGameObjectReferences)
 		{
-			currentGOTime = -1;
+			int currentGOTime = -1;
 			if (go.ClassId != 3)
 			{
 				ConstructionItem constructionItem = (ConstructionItem)go;
@@ -92,7 +92,7 @@ internal class WorkerManager
 				shortestGOTime = currentGOTime;
 				shortestTaskGO = go;
 			}
-		});
+		}
 		return shortestTaskGO;
 	}
 

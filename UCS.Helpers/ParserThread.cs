@@ -62,6 +62,7 @@ internal class ParserThread
 				case "help":
 					Logger.Print("------------------------------------------------------------------------------>");
 					Logger.Say("/status            - Shows the actual UCS status.");
+					Logger.Say("/cpu               - Samples CPU, runtime processors, GC and ThreadPool usage (run twice).");
 					Logger.Say("/clear             - Clears the console screen.");
 					Logger.Say("/gui               - Shows the UCS Graphical User Interface.");
 					Logger.Say("/restart           - Restarts UCS instantly.");
@@ -113,6 +114,9 @@ internal class ParserThread
 					{
 						Logger.Print("/hashtag <longid>");
 					}
+					break;
+				case "cpu":
+					Logger.Say(CpuDiagnostics.Sample().ToString(Newtonsoft.Json.Formatting.Indented));
 					break;
 				case "time":
 					Logger.Print($"System.DateTime.UtcNow: {DateTime.UtcNow}");

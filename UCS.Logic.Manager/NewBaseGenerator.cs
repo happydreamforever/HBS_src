@@ -833,24 +833,20 @@ public class NewBaseGenerator
 
 	public bool checkPositionAvailable(int x, int y, int width, int height)
 	{
-		try
-		{
-			for (int i = y; i < y + height; i++)
-			{
-				for (int j = x; j < x + width; j++)
-				{
-					if (!checkGridAvailable(j, i))
-					{
-						return false;
-					}
-				}
-			}
-			return true;
-		}
-		catch (IndexOutOfRangeException)
-		{
+		// Reject out-of-bounds candidates before the footprint scan. Throwing an
+		// exception for each edge candidate is expensive in a placement loop.
+		if (x < 0 || y < 0 || width <= 0 || height <= 0 ||
+			x >= csvData.GetLength(1) || y >= csvData.GetLength(0) ||
+			width > csvData.GetLength(1) - x || height > csvData.GetLength(0) - y)
 			return false;
+		for (int i = y; i < y + height; i++)
+		{
+			for (int j = x; j < x + width; j++)
+			{
+				if (!checkGridAvailable(j, i)) return false;
+			}
 		}
+		return true;
 	}
 
 	public void occupyPosition(int x, int y, int width, int height)
@@ -1026,22 +1022,25 @@ public class NewBaseGenerator
 
 	public int[] getRandomAvailablePosition(int width, int height)
 	{
-		int num = 0;
-		int num2 = 0;
-		int num3 = 0;
-		while (num3 < 1000)
+		int rows = csvData.GetLength(0), columns = csvData.GetLength(1);
+		if (width <= 0 || height <= 0 || width > columns || height > rows) return null;
+		// Count EVERY trial. Previously a blocked origin did not advance the
+		// counter, so an exhausted map could spin forever on one CPU core.
+		for (int attempt = 0; attempt < TRY_LIMIT; attempt++)
 		{
-			num2 = rand.Next(0, csvData.GetLength(0));
-			num = rand.Next(0, csvData.GetLength(1));
-			if (checkPositionAvailable(num, num2, width, height))
+			int y = rand.Next(0, rows);
+			int x = rand.Next(0, columns);
+			if (checkPositionAvailable(x, y, width, height))
 			{
-				return new int[2] { num, num2 };
-			}
-			if (checkGridAvailable(num, num2))
-			{
-				num3++;
+				return new int[2] { x, y };
 			}
 		}
+		// A bounded scan avoids missing a scarce valid position simply because
+		// all random candidates hit blocked cells. Successful random trials keep
+		// their original ordering/coordinates.
+		for (int y = 0; y <= rows - height; y++)
+			for (int x = 0; x <= columns - width; x++)
+				if (checkPositionAvailable(x, y, width, height)) return new[] { x, y };
 		Logger.WriteWarning("警告: getRandomAvailablePosition 时找不到位置，于是返回了null！");
 		return null;
 	}
