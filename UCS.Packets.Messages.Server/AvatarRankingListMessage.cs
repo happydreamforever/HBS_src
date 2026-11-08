@@ -36,7 +36,7 @@ internal class AvatarRankingListMessage : Message
 		List<AvatarRankingEntryData> entries;
 		try
 		{
-			entries = RankingListManager.BuildEntries(RankingType, AllianceId, AvatarIds);
+			entries = UCS.Core.Distribution.RankingService.GetEntries(RankingType, AllianceId, AvatarIds);
 		}
 		catch (System.Exception ex)
 		{

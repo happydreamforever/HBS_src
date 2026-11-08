@@ -9,6 +9,7 @@ using UCS.Logic.Clan;
 
 namespace UCS.Logic.Manager;
 
+[JsonObject(MemberSerialization.Fields)]
 internal sealed class AvatarRankingEntryData
 {
 	internal long PlayerID;
@@ -68,7 +69,24 @@ internal static class RankingListManager
 	internal static List<AvatarRankingEntryData> BuildEntries(int rankingType, long allianceId,
 		List<long> requestedAvatarIds)
 	{
-		List<PlayerSnapshot> snapshots = LoadSnapshots();
+		return BuildEntriesFromSnapshots(rankingType, allianceId, requestedAvatarIds, LoadSnapshots());
+	}
+
+	internal static List<AvatarRankingEntryData> BuildCachedEntries(int rankingType, long allianceId, List<long> requestedAvatarIds)
+	{
+		if (cachedSnapshots == null || DateTime.UtcNow >= refreshAt)
+		{
+			cachedSnapshots = LoadSnapshots(true);
+			refreshAt = DateTime.UtcNow.AddSeconds(10);
+		}
+		return BuildEntriesFromSnapshots(rankingType, allianceId, requestedAvatarIds, cachedSnapshots);
+	}
+
+	private static List<PlayerSnapshot> cachedSnapshots;
+	private static DateTime refreshAt;
+
+	private static List<AvatarRankingEntryData> BuildEntriesFromSnapshots(int rankingType, long allianceId, List<long> requestedAvatarIds, List<PlayerSnapshot> snapshots)
+	{
 
 		IEnumerable<PlayerSnapshot> selection;
 		if (rankingType == RankingTypeTaskforceMegabase)
@@ -120,9 +138,19 @@ internal static class RankingListManager
 	// never needs). Alliance membership is reconciled against the alliance store
 	// the same way LoadFromJSONHBSimple does, so kicked/renamed task forces
 	// show up correctly.
-	private static List<PlayerSnapshot> LoadSnapshots()
+	private static List<PlayerSnapshot> LoadSnapshots(bool freshMembership = false)
 	{
 		List<PlayerSnapshot> snapshots = new List<PlayerSnapshot>();
+		var membership = new Dictionary<long, Alliance>();
+		if (freshMembership)
+		{
+			foreach (string data in MongoClan.LoadAllData())
+			{
+				Alliance alliance = JsonConvert.DeserializeObject<Alliance>(data);
+				if (alliance?.Members == null) continue;
+				foreach (var member in alliance.Members) membership[member.AvatarId] = alliance;
+			}
+		}
 		foreach (string avatarJson in GameStateStore.ReadPlayerAvatars())
 		{
 			JObject save;
@@ -150,7 +178,9 @@ internal static class RankingListManager
 				MegabaseScore = save.Value<int?>("MegabaseScore")
 					?? Level.calculateMegabaseScore(stageCount, 0, 0)
 			};
-			Alliance alliance = AllianceManager.FindByMember(playerId);
+			Alliance alliance;
+			if (freshMembership) membership.TryGetValue(playerId, out alliance);
+			else alliance = AllianceManager.FindByMember(playerId);
 			if (alliance != null)
 			{
 				snapshot.AllianceID = alliance.AllianceId;

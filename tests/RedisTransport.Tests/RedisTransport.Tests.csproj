@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>12.0</LangVersion></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../UCS.Core.Distribution/RedisReadService.cs" Link="RedisReadService.cs" />
+    <PackageReference Include="StackExchange.Redis" Version="2.2.88" />
+  </ItemGroup>
+</Project>

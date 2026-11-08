@@ -30,6 +30,8 @@ internal class Program
 			GameStateStore.Initialize();
 			if (args.Length > 0)
 			{
+				if (args[0] == "--ranking-worker" && args.Length == 1)
+					return UCS.Core.Distribution.RankingService.RunWorker();
 				if (args[0] == "--import-json-to-mongo" && args.Length == 2)
 				{
 					var report = LegacyJsonMigration.Import(args[1]);
@@ -49,7 +51,7 @@ internal class Program
 					Console.WriteLine(report.ToJson());
 					return report.Errors.Count == 0 ? 0 : 1;
 				}
-				Console.Error.WriteLine("Usage: HBS [--import-json-to-mongo <legacy-root> | --import-users-to-mongo <users-export.json> | --import-legacy-mongo]");
+				Console.Error.WriteLine("Usage: HBS [--ranking-worker | --import-json-to-mongo <legacy-root> | --import-users-to-mongo <users-export.json> | --import-legacy-mongo]");
 				return 2;
 			}
 			Run();

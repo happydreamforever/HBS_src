@@ -69,8 +69,8 @@ internal static class ScalingChecks
         var entries = RankingListManager.BuildEntries(RankingListManager.RankingTypeGlobalVp, 0, null);
         clock.Stop();
         long rankingCommands = Commands - before;
-        check(entries.Count(entry => entry.PlayerID >= 20100 && entry.PlayerID < 21100) == 1000,
-            "The streaming ranking scan returns every benchmark player");
+        check(entries.Count(entry => entry.PlayerID >= 20100 && entry.PlayerID < 21100) == Math.Min(1000, RankingListManager.MaxEntries),
+            "The streaming ranking scan returns the configured top benchmark players");
         check(rankingCommands <= 6, "A 1,000-player ranking uses cursor batches instead of one read per player");
         Mongo.Players.DeleteMany(new BsonDocument("PlayerId", new BsonDocument { ["$gte"] = 20100L, ["$lt"] = 21100L }));
 

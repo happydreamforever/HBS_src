@@ -26,6 +26,7 @@ internal class Resources
 		HbsTlsOptions tls = HbsTlsOptions.LoadFromEnvironment();
 		try
 		{
+			UCS.Core.Distribution.RankingService.StartClient();
 			Loader = new Loader();
 			Random = new Random();
 			DatabaseManager = new DatabaseManager();
@@ -55,7 +56,11 @@ internal class Resources
 			finally
 			{
 				try { UCS.WebAPI.API.Stop(); }
-				finally { Gateway?.Dispose(); }
+				finally
+				{
+					try { Gateway?.Dispose(); }
+					finally { UCS.Core.Distribution.RankingService.StopClient(); }
+				}
 			}
 		}
 	}

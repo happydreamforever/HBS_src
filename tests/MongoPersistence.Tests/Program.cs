@@ -49,7 +49,11 @@ internal static class Program
             else
             {
                 GameStateStore.Initialize();
-                if (_stage == "write") await WriteScenario();
+                if (_stage == "write")
+                {
+                    await WriteScenario();
+                    await RedisRankingChecks.Run(Check);
+                }
                 else if (_stage == "read") RestartReadScenario();
                 else if (_stage == "outage") await OutageScenario(args.Length > 1 ? args[1] : null);
                 else throw new ArgumentException("Use write, read, outage <signal-file>, or startup-outage.");
