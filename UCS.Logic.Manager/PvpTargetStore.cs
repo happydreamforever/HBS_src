@@ -1,3 +1,4 @@
+using UCS.Core.Distribution.Native;
 using System;
 using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
@@ -177,6 +178,13 @@ internal static class PvpTargetStore
 	// first login.
 	public static void EnsurePlayer(long playerId)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { playerId };
+            NativeSharedRpc.Invoke("PvpTargetStore", "EnsurePlayer", remoteArguments);
+            return;
+        }
+
 		if (playerId <= 0)
 		{
 			return;
@@ -211,6 +219,13 @@ internal static class PvpTargetStore
 	// still encode with a real owner on the next OwnHomeData.
 	public static long EnsureTile(long playerId, int tile)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { playerId, tile };
+            long remoteResult = NativeSharedRpc.Invoke<long>("PvpTargetStore", "EnsureTile", remoteArguments);
+            return remoteResult;
+        }
+
 		if (playerId <= 0 || tile < 0)
 		{
 			return 0;
@@ -237,6 +252,13 @@ internal static class PvpTargetStore
 
 	public static int TileFor(long playerId)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { playerId };
+            int remoteResult = NativeSharedRpc.Invoke<int>("PvpTargetStore", "TileFor", remoteArguments);
+            return remoteResult;
+        }
+
 		lock (Lock)
 		{
 			return Entry(playerId)?.Value<int?>("tile") ?? -1;
@@ -245,6 +267,13 @@ internal static class PvpTargetStore
 
 	public static long OpponentFor(long playerId, int tile)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { playerId, tile };
+            long remoteResult = NativeSharedRpc.Invoke<long>("PvpTargetStore", "OpponentFor", remoteArguments);
+            return remoteResult;
+        }
+
 		lock (Lock)
 		{
 			return TileRow(playerId, tile)?.Value<long?>("opponent") ?? 0;
@@ -253,6 +282,13 @@ internal static class PvpTargetStore
 
 	public static bool IsDestroyed(long playerId, int tile)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { playerId, tile };
+            bool remoteResult = NativeSharedRpc.Invoke<bool>("PvpTargetStore", "IsDestroyed", remoteArguments);
+            return remoteResult;
+        }
+
 		lock (Lock)
 		{
 			return TileRow(playerId, tile)?.Value<bool?>("destroyed") == true;
@@ -264,6 +300,13 @@ internal static class PvpTargetStore
 	// client's "Find new opponent" button after a relogin.
 	public static void MarkDestroyed(long playerId, int tile)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { playerId, tile };
+            NativeSharedRpc.Invoke("PvpTargetStore", "MarkDestroyed", remoteArguments);
+            return;
+        }
+
 		lock (Lock)
 		{
 			JObject row = TileRow(playerId, tile);
@@ -282,6 +325,13 @@ internal static class PvpTargetStore
 	// destroy every placement that opponent owned (normally just one).
 	public static void MarkDestroyedWhereOpponent(long playerId, long opponentId)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { playerId, opponentId };
+            NativeSharedRpc.Invoke("PvpTargetStore", "MarkDestroyedWhereOpponent", remoteArguments);
+            return;
+        }
+
 		lock (Lock)
 		{
 			JObject tiles = Entry(playerId)?["tiles"] as JObject;
@@ -309,6 +359,13 @@ internal static class PvpTargetStore
 	// a non-primary tile must not move it.
 	public static void ReplaceOpponent(long playerId, int tile, long newOpponentId)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { playerId, tile, newOpponentId };
+            NativeSharedRpc.Invoke("PvpTargetStore", "ReplaceOpponent", remoteArguments);
+            return;
+        }
+
 		lock (Lock)
 		{
 			JObject players = (JObject)Store()["players"];
@@ -335,6 +392,13 @@ internal static class PvpTargetStore
 	// push the Find-new-opponent replacement uses.
 	public static int PlaceRevengeTarget(long victimId, long attackerId)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { victimId, attackerId };
+            int remoteResult = NativeSharedRpc.Invoke<int>("PvpTargetStore", "PlaceRevengeTarget", remoteArguments);
+            return remoteResult;
+        }
+
 		return PlaceRevengeTarget(victimId, attackerId, false);
 	}
 
@@ -346,6 +410,13 @@ internal static class PvpTargetStore
 	// with a specific player.
 	public static int PlaceRevengeTarget(long victimId, long attackerId, bool allowLiveFallback)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { victimId, attackerId, allowLiveFallback };
+            int remoteResult = NativeSharedRpc.Invoke<int>("PvpTargetStore", "PlaceRevengeTarget", remoteArguments);
+            return remoteResult;
+        }
+
 		if (victimId <= 0 || attackerId <= 0 || victimId == attackerId)
 		{
 			return -1;
@@ -417,6 +488,13 @@ internal static class PvpTargetStore
 	// fallback.
 	public static long PickOpponent(long excludeId)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { excludeId };
+            long remoteResult = NativeSharedRpc.Invoke<long>("PvpTargetStore", "PickOpponent", remoteArguments);
+            return remoteResult;
+        }
+
 		return PickOpponent(excludeId, null);
 	}
 
@@ -424,6 +502,13 @@ internal static class PvpTargetStore
 	// that still leaves a choice.
 	public static long PickOpponent(long excludeId, HashSet<long> alreadyUsed)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { excludeId, alreadyUsed };
+            long remoteResult = NativeSharedRpc.Invoke<long>("PvpTargetStore", "PickOpponent", remoteArguments);
+            return remoteResult;
+        }
+
 		List<long> candidates = new List<long>();
 		List<long> fallback = new List<long>();
 		foreach (long id in GameStateStore.GetPlayerIds())
@@ -454,6 +539,15 @@ internal static class PvpTargetStore
 	// TileLevel/VictoryPoint fields of the reveal's AddMapTileCommand.
 	public static void OpponentProfile(long opponentId, out int level, out int victoryPoints)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { opponentId, null, null };
+            NativeSharedRpc.Invoke("PvpTargetStore", "OpponentProfile", remoteArguments);
+            level = NativeSharedRpc.Argument<int>(remoteArguments[1]);
+            victoryPoints = NativeSharedRpc.Argument<int>(remoteArguments[2]);
+            return;
+        }
+
 		level = 1;
 		victoryPoints = 0;
 		string file = $"Saves/pp/{opponentId}.json";
@@ -477,6 +571,13 @@ internal static class PvpTargetStore
 	// older spelling some saves may still carry.
 	public static string OpponentName(long opponentId)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { opponentId };
+            string remoteResult = NativeSharedRpc.Invoke<string>("PvpTargetStore", "OpponentName", remoteArguments);
+            return remoteResult;
+        }
+
 		string file = $"Saves/pp/{opponentId}.json";
 		if (!GameStateStore.TryReadAllText(file, out string data))
 		{

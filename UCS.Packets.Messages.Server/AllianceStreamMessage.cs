@@ -64,9 +64,25 @@ internal class AllianceStreamMessage : Message
         }
     }
 
+    internal static long AppendStoredEntry(JObject entry)
+    {
+        if (UCS.Core.Distribution.Native.NativeSharedRpc.IsRemote)
+            return UCS.Core.Distribution.Native.NativeSharedRpc.Invoke<long>("ChatStore", "Append", new object[] { entry });
+        UpdateStoredStream(stream => ((JArray)stream["entries"]).Add(entry));
+        return 0;
+    }
+    internal static void ClearStoredStream()
+    {
+        if (UCS.Core.Distribution.Native.NativeSharedRpc.IsRemote)
+            UCS.Core.Distribution.Native.NativeSharedRpc.Invoke("ChatStore", "Clear", new object[0]);
+        else UpdateStoredStream(stream => stream["entries"] = new JArray());
+    }
+
 	internal override void Encode()
 	{
-		JObject jObject = JObject.Parse(GameStateStore.ReadAssetOrState("Config/alliance_stream.json"));
+        JObject jObject = UCS.Core.Distribution.Native.NativeSharedRpc.IsRemote
+            ? UCS.Core.Distribution.Native.NativeSharedRpc.Invoke<JObject>("ChatStore", "Read", new object[0])
+            : JObject.Parse(GameStateStore.ReadAssetOrState("Config/alliance_stream.json"));
 		JArray jArray = jObject.Value<JArray>("entries");
 		int num = 0;
 		List<byte> list = new List<byte>();

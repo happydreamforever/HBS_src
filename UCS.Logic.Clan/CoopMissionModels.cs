@@ -47,6 +47,10 @@ public class CoopMissionConfiguration
 
 public class CoopBase
 {
+    // Internal owner token is persisted but is never included in native Encode.
+    [Newtonsoft.Json.JsonProperty("native_live_session")]
+    internal string NativeLiveSession;
+
 	public int BaseId { get; set; }
 
 	public int TileIndex { get; set; }

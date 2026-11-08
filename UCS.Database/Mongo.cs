@@ -21,6 +21,9 @@ internal class Mongo
         Client = new MongoClient(settings);
         Database = Client.GetDatabase(databaseName).WithWriteConcern(WriteConcern.WMajority)
             .WithReadPreference(ReadPreference.Primary);
+#if HBS_NATIVE
+        Database = UCS.Core.Distribution.Native.NativeMongoProxy.Wrap(Database);
+#endif
         Logger.Say("MongoDB Database has been succesfully loaded.");
     }
 

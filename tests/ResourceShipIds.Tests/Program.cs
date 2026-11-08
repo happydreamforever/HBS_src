@@ -54,6 +54,14 @@ internal static class Program
         Check(!CoopRewardShipService.TryResolveSessionShip(device, clone, start, out _), "Rollback does not resurrect consumed A's ID");
         Check(!CoopRewardShipService.TryResolveSessionShip(device, clone, start + 3, out _), "Rollback does not publish D");
         Check(!CoopRewardShipService.TryResolveSessionShip(device, home, start + 1, out _), "Map tokens must belong to the current home");
+        JObject durable = CoopRewardShipService.CapturePersistentSessionIndex(device, clone);
+        var restoredDevice = new Device(socket);
+        JObject restoredHome = (JObject)clone.DeepClone();
+        CoopRewardShipService.RestorePersistentSessionIndex(restoredDevice, restoredHome, durable);
+        Check(Resolve(restoredDevice, restoredHome, start + 1, restoredHome["resource_ships"][0]), "Worker restore preserves B's published ID after compaction");
+        Check(Resolve(restoredDevice, restoredHome, start + 2, restoredHome["resource_ships"][1]), "Worker restore preserves C's published ID after compaction");
+        Check(!CoopRewardShipService.TryResolveSessionShip(restoredDevice, restoredHome, start, out _), "Worker restore cannot resurrect collected A");
+        Check(!CoopRewardShipService.TryResolveSessionShip(restoredDevice, restoredHome, start + 3, out _), "Worker restore cannot publish appended D");
         CoopRewardShipService.RebuildSessionIndex(device, clone); // Full home return/reload.
         Check(Resolve(device, clone, start, clone["resource_ships"][0]), "Full reload starts a new ID epoch");
         Check(Resolve(device, clone, start + 2, clone["resource_ships"][2]), "Full reload publishes D in final array order");

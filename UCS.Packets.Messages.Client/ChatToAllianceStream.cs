@@ -39,8 +39,7 @@ internal class ChatToAllianceStream : Message
 		chatStreamEntry.SenderLevel = Device.Player.Avatar.AvatarLevel;
 		chatStreamEntry.SenderRole = Device.Player.Avatar.AllianceRole;
 		chatStreamEntry.ChatMessage = ChatMessage;
-		AllianceStreamMessage.UpdateStoredStream(stream =>
-			((JArray)stream["entries"]).Add(chatStreamEntry.SaveToJObject));
-		ResourcesManager.SendAllianceStreamEntryToAllianceMembers(Device.Player.Avatar.AllianceId, chatStreamEntry);
+		long authoritativeAllianceId = AllianceStreamMessage.AppendStoredEntry(chatStreamEntry.SaveToJObject);
+        ResourcesManager.SendAllianceStreamEntryToAllianceMembers(authoritativeAllianceId != 0 ? authoritativeAllianceId : Device.Player.Avatar.AllianceId, chatStreamEntry);
 	}
 }

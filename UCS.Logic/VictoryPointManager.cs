@@ -69,6 +69,9 @@ internal static class VictoryPointManager
 		}
 
 		int defenderChange = -attackerScoreChange;
+#if HBS_NATIVE
+        if (UCS.Core.Distribution.Native.NativePlayerEffects.RouteDefenderScore(defenderId, defenderChange)) return;
+#endif
 		if (ResourcesManager.m_vInMemoryLevels.TryGetValue(defenderId, out Level defenderLevel))
 		{
 			ApplyScoreChange(defenderLevel.Avatar, defenderChange);

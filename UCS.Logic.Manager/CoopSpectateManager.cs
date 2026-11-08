@@ -50,6 +50,17 @@ internal static class CoopSpectateManager
 
 	internal static void Register(Device attacker, Alliance alliance, CoopBase coopBase, int baseIndex)
 	{
+#if HBS_NATIVE
+        if (UCS.Core.Distribution.Native.NativeSharedRpc.IsRemote)
+        {
+            if (attacker?.Player?.Avatar == null || attacker.PendingCoopRecording == null || alliance == null || coopBase == null) return;
+            UCS.Core.Distribution.Native.NativeSpectateSubscription.Close(attacker);
+            UCS.Core.Distribution.Native.NativeSharedRpc.Invoke("SpectateStore", "Open", new object[]
+            { attacker.Player.Avatar.UserID, alliance.AllianceId, baseIndex, coopBase, attacker.PendingCoopRecording, attacker.Player.Avatar.AvatarName });
+            return;
+        }
+#endif
+
 		CoopReplayManager.Recording recording = attacker?.PendingCoopRecording;
 		if (recording == null || alliance == null || coopBase == null) return;
 		CreateSession(alliance.AllianceId, baseIndex, coopBase, recording, attacker,
@@ -100,12 +111,31 @@ internal static class CoopSpectateManager
 
 	internal static void Forward(Device attacker, int subTick, int commandType, byte[] payload)
 	{
+#if HBS_NATIVE
+        if (UCS.Core.Distribution.Native.NativeSharedRpc.IsRemote)
+        {
+            if (attacker?.Player?.Avatar == null) return;
+            UCS.Core.Distribution.Native.NativeSharedRpc.Invoke("SpectateStore", "Append", new object[]
+            { attacker.Player.Avatar.UserID, subTick, new List<RawCommand> { new RawCommand { SubTick = subTick, Type = commandType, Payload = payload } } });
+            return;
+        }
+#endif
+
 		lock (Lock) StreamCommand(FindByAttacker(attacker), subTick, commandType, payload);
 	}
 
 	// Publish a complete attacker turn before advancing its playable clock.
 	internal static void ForwardTurn(Device attacker, int subTick, List<RawCommand> commands)
 	{
+#if HBS_NATIVE
+        if (UCS.Core.Distribution.Native.NativeSharedRpc.IsRemote)
+        {
+            if (attacker?.Player?.Avatar == null) return;
+            UCS.Core.Distribution.Native.NativeSharedRpc.Invoke("SpectateStore", "Append", new object[] { attacker.Player.Avatar.UserID, subTick, commands });
+            return;
+        }
+#endif
+
 		lock (Lock)
 		{
 			LiveSession session = FindByAttacker(attacker);
@@ -136,6 +166,15 @@ internal static class CoopSpectateManager
 	// ExecuteCommands turns with no player actions still advance battle time.
 	internal static void Advance(Device attacker, int subTick)
 	{
+#if HBS_NATIVE
+        if (UCS.Core.Distribution.Native.NativeSharedRpc.IsRemote)
+        {
+            if (attacker?.Player?.Avatar == null) return;
+            UCS.Core.Distribution.Native.NativeSharedRpc.Invoke("SpectateStore", "Append", new object[] { attacker.Player.Avatar.UserID, subTick, new List<RawCommand>() });
+            return;
+        }
+#endif
+
 		lock (Lock) AdvanceSession(FindByAttacker(attacker), subTick);
 	}
 
@@ -170,6 +209,17 @@ internal static class CoopSpectateManager
 
 	internal static void Join(Device spectator, int baseIndex)
 	{
+#if HBS_NATIVE
+        if (UCS.Core.Distribution.Native.NativeSharedRpc.IsRemote)
+        {
+            if (spectator?.Player?.Avatar == null) return;
+            string subscription = UCS.Core.Distribution.Native.NativeSpectateSubscription.Open(spectator);
+            UCS.Core.Distribution.Native.NativeSharedRpc.Invoke("SpectateStore", "Join", new object[]
+            { spectator.Player.Avatar.AllianceId, baseIndex, spectator.Player.Avatar.UserID, subscription, spectator.PlayerState == Enums.State.IN_BATTLE });
+            return;
+        }
+#endif
+
 		if (spectator?.Player?.Avatar == null) return;
 		long allianceId = spectator.Player.Avatar.AllianceId;
 		if (!AllianceManager.TryGetCoopBase(allianceId, baseIndex, out Alliance _, out CoopBase tapped))
@@ -231,6 +281,17 @@ internal static class CoopSpectateManager
 
 	internal static void Leave(Device spectator)
 	{
+#if HBS_NATIVE
+        if (UCS.Core.Distribution.Native.NativeSharedRpc.IsRemote)
+        {
+            if (spectator?.Player?.Avatar == null) return;
+            UCS.Core.Distribution.Native.NativeSpectateSubscription.Close(spectator);
+            if (UCS.Core.Distribution.Native.NativeFrameContext.Current != null)
+                UCS.Core.Distribution.Native.NativeSharedRpc.Invoke("SpectateStore", "Leave", new object[] { spectator.Player.Avatar.UserID });
+            return;
+        }
+#endif
+
 		lock (Lock)
 		{
 			foreach (LiveSession session in Sessions) session.Spectators.Remove(spectator);
@@ -239,6 +300,15 @@ internal static class CoopSpectateManager
 
 	internal static void Finish(Device attacker)
 	{
+#if HBS_NATIVE
+        if (UCS.Core.Distribution.Native.NativeSharedRpc.IsRemote)
+        {
+            if (attacker?.Player?.Avatar == null) return;
+            UCS.Core.Distribution.Native.NativeSharedRpc.Invoke("SpectateStore", "Finish", new object[] { attacker.Player.Avatar.UserID });
+            return;
+        }
+#endif
+
 		lock (Lock)
 		{
 			LiveSession session = FindByAttacker(attacker);
@@ -277,6 +347,17 @@ internal static class CoopSpectateManager
 
 	internal static void OnDeviceGone(Device device)
 	{
+#if HBS_NATIVE
+        if (UCS.Core.Distribution.Native.NativeSharedRpc.IsRemote)
+        {
+            if (device?.Player?.Avatar == null) return;
+            UCS.Core.Distribution.Native.NativeSpectateSubscription.Close(device);
+            if (UCS.Core.Distribution.Native.NativeFrameContext.Current != null)
+                UCS.Core.Distribution.Native.NativeSharedRpc.Invoke("SpectateStore", "Gone", new object[] { device.Player.Avatar.UserID });
+            return;
+        }
+#endif
+
 		if (device == null) return;
 		lock (Lock)
 		{

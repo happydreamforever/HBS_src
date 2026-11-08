@@ -1,3 +1,4 @@
+using UCS.Core.Distribution.Native;
 using System;
 using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
@@ -47,6 +48,11 @@ internal static class NpcBaseGenerationManager
 
     internal static int GetGeneration(long tileId)
     {
+        if (NativeSharedRpc.IsRemote)
+        {
+            return NativeSharedRpc.Invoke<int>("NpcGeneration", "GetGeneration", new object[] { tileId });
+        }
+
         lock (_lock)
         {
             EnsureLoaded();
@@ -61,6 +67,12 @@ internal static class NpcBaseGenerationManager
 
     internal static void AdvanceGeneration(long tileId)
     {
+        if (NativeSharedRpc.IsRemote)
+        {
+            NativeSharedRpc.Invoke("NpcGeneration", "AdvanceGeneration", new object[] { tileId });
+            return;
+        }
+
         lock (_lock)
         {
             EnsureLoaded();

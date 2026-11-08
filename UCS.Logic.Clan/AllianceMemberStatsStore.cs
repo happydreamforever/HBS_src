@@ -1,3 +1,4 @@
+using UCS.Core.Distribution.Native;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -44,6 +45,14 @@ public static class AllianceMemberStatsStore
 	// here because the member has no entry yet (the generated entry is then saved).
 	public static int[] GetGrid(long avatarId, string name, int score, out bool fromFile)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { avatarId, name, score, null };
+            int[] remoteResult = NativeSharedRpc.Invoke<int[]>("AllianceMemberStatsStore", "GetGrid", remoteArguments);
+            fromFile = NativeSharedRpc.Argument<bool>(remoteArguments[3]);
+            return remoteResult;
+        }
+
 		lock (_lock)
 		{
 			EnsureLoaded();

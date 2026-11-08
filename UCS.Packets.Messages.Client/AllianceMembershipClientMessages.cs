@@ -180,7 +180,11 @@ internal class KickAllianceMemberMessage : Message
 		AllianceManager.RemoveMember(a, TargetId);
 		new KickAllianceMemberOkMessage(Device) { MemberId = TargetId }.Send();
 		// clear + notify the kicked player if online
-		if (ResourcesManager.m_vInMemoryLevels.TryGetValue(TargetId, out Level target))
+        bool ownerEffectQueued = false;
+#if HBS_NATIVE
+        ownerEffectQueued = UCS.Core.Distribution.Native.NativePlayerEffects.RouteMembership(TargetId, a.AllianceId);
+#endif
+		if (!ownerEffectQueued && ResourcesManager.m_vInMemoryLevels.TryGetValue(TargetId, out Level target))
 		{
 			target.Avatar.AllianceId = 0L;
 			target.Avatar.AllianceName = null;
@@ -237,7 +241,11 @@ internal class ChangeAllianceMemberRoleMessage : Message
 			return;
 		}
 		AllianceManager.SetRole(a, TargetId, Role);
-		if (ResourcesManager.m_vInMemoryLevels.TryGetValue(TargetId, out Level target))
+        bool ownerEffectQueued = false;
+#if HBS_NATIVE
+        ownerEffectQueued = UCS.Core.Distribution.Native.NativePlayerEffects.RouteMembership(TargetId, a.AllianceId);
+#endif
+		if (!ownerEffectQueued && ResourcesManager.m_vInMemoryLevels.TryGetValue(TargetId, out Level target))
 		{
 			target.Avatar.AllianceRole = Role;
 			// Update the promoted/demoted member's own client avatar role.

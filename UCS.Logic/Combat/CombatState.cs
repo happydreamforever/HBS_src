@@ -1,3 +1,4 @@
+using UCS.Core.Distribution.Native;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -20,6 +21,13 @@ internal static class CombatStateManager
 
     internal static CombatState GetOrCreate(long playerId)
     {
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { playerId };
+            CombatState remoteResult = NativeSharedRpc.Invoke<CombatState>("CombatStateManager", "GetOrCreate", remoteArguments);
+            return remoteResult;
+        }
+
         lock (_lock)
         {
             EnsureLoaded();
@@ -35,6 +43,13 @@ internal static class CombatStateManager
 
     internal static void RecordAttack(long attackerId, long defenderId)
     {
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { attackerId, defenderId };
+            NativeSharedRpc.Invoke("CombatStateManager", "RecordAttack", remoteArguments);
+            return;
+        }
+
         lock (_lock)
         {
             EnsureLoaded();
@@ -55,6 +70,13 @@ internal static class CombatStateManager
     // battle sim, we grant a short guard so the defender can't be immediately re-attacked.
     internal static void OnBattleEnd(long defenderId, int destructionPct, long attackerId = 0, int stars = 0, int attackerScoreChange = 0)
     {
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { defenderId, destructionPct, attackerId, stars, attackerScoreChange };
+            NativeSharedRpc.Invoke("CombatStateManager", "OnBattleEnd", remoteArguments);
+            return;
+        }
+
         lock (_lock)
         {
             EnsureLoaded();
@@ -107,6 +129,13 @@ internal static class CombatStateManager
     // unix seconds (0 if no active timer).
     internal static long ShieldExpiryUnix(long playerId)
     {
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { playerId };
+            long remoteResult = NativeSharedRpc.Invoke<long>("CombatStateManager", "ShieldExpiryUnix", remoteArguments);
+            return remoteResult;
+        }
+
         lock (_lock)
         {
             EnsureLoaded();
@@ -118,6 +147,13 @@ internal static class CombatStateManager
 
     internal static long GuardExpiryUnix(long playerId)
     {
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { playerId };
+            long remoteResult = NativeSharedRpc.Invoke<long>("CombatStateManager", "GuardExpiryUnix", remoteArguments);
+            return remoteResult;
+        }
+
         lock (_lock)
         {
             EnsureLoaded();
@@ -130,6 +166,13 @@ internal static class CombatStateManager
     // P4: remove expired entries to keep the JSON file small. Called periodically.
     internal static void Cleanup()
     {
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] {  };
+            NativeSharedRpc.Invoke("CombatStateManager", "Cleanup", remoteArguments);
+            return;
+        }
+
         lock (_lock)
         {
             EnsureLoaded();
@@ -152,6 +195,13 @@ internal static class CombatStateManager
 
     internal static bool CanAttack(long attackerId, long defenderId)
     {
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { attackerId, defenderId };
+            bool remoteResult = NativeSharedRpc.Invoke<bool>("CombatStateManager", "CanAttack", remoteArguments);
+            return remoteResult;
+        }
+
         lock (_lock)
         {
             EnsureLoaded();
@@ -219,6 +269,13 @@ internal static class WarManager
 
     internal static WarState GetOrCreate(long warId)
     {
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { warId };
+            WarState remoteResult = NativeSharedRpc.Invoke<WarState>("WarManager", "GetOrCreate", remoteArguments);
+            return remoteResult;
+        }
+
         lock (_lock)
         {
             EnsureLoaded();
@@ -234,6 +291,13 @@ internal static class WarManager
 
     internal static WarState CreateWar(long allianceA, long allianceB, int prepHours, int warHours)
     {
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { allianceA, allianceB, prepHours, warHours };
+            WarState remoteResult = NativeSharedRpc.Invoke<WarState>("WarManager", "CreateWar", remoteArguments);
+            return remoteResult;
+        }
+
         lock (_lock)
         {
             EnsureLoaded();
@@ -261,6 +325,13 @@ internal static class WarManager
     // Advances phase as time passes.
     internal static WarState FindActiveWarForAlliance(long allianceId)
     {
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { allianceId };
+            WarState remoteResult = NativeSharedRpc.Invoke<WarState>("WarManager", "FindActiveWarForAlliance", remoteArguments);
+            return remoteResult;
+        }
+
         lock (_lock)
         {
             EnsureLoaded();
@@ -290,6 +361,13 @@ internal static class WarManager
     // P3: find the war between two alliances. Returns null if not at war.
     internal static WarState FindWarBetween(long allianceA, long allianceB)
     {
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { allianceA, allianceB };
+            WarState remoteResult = NativeSharedRpc.Invoke<WarState>("WarManager", "FindWarBetween", remoteArguments);
+            return remoteResult;
+        }
+
         lock (_lock)
         {
             EnsureLoaded();
@@ -314,6 +392,13 @@ internal static class WarManager
     // remaining attacks, attacker hasn't already attacked this defender.
     internal static string ValidateTaskForceAttack(long attackerAlliance, long defenderAlliance, long attackerId, long defenderId)
     {
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { attackerAlliance, defenderAlliance, attackerId, defenderId };
+            string remoteResult = NativeSharedRpc.Invoke<string>("WarManager", "ValidateTaskForceAttack", remoteArguments);
+            return remoteResult;
+        }
+
         WarState war = FindWarBetween(attackerAlliance, defenderAlliance);
         if (war == null) return "not_at_war";
         if (war.Phase == WarPhase.Preparation) return "war_not_started";
@@ -334,6 +419,13 @@ internal static class WarManager
     // P3: record a Task Force attack. Awards victory points based on stars.
     internal static bool RecordTaskForceAttack(WarState war, long attackerId, long defenderId, int stars, int destructionPct)
     {
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { war, attackerId, defenderId, stars, destructionPct };
+            bool remoteResult = NativeSharedRpc.Invoke<bool>("WarManager", "RecordTaskForceAttack", remoteArguments);
+            return remoteResult;
+        }
+
         lock (_lock)
         {
             EnsureLoaded();
@@ -357,6 +449,13 @@ internal static class WarManager
 
     internal static int RemainingAttacks(WarState war, long playerId)
     {
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { war, playerId };
+            int remoteResult = NativeSharedRpc.Invoke<int>("WarManager", "RemainingAttacks", remoteArguments);
+            return remoteResult;
+        }
+
         return Math.Max(0, MAX_ATTACKS_PER_PLAYER - (war.PlayerAttacks.ContainsKey(playerId) ? war.PlayerAttacks[playerId] : 0));
     }
 

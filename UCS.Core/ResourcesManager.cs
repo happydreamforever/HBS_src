@@ -1,3 +1,4 @@
+using UCS.Helpers.List;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -34,11 +35,11 @@ internal class ResourcesManager : IDisposable
 
 	private static DatabaseManager m_vDatabase;
 
-	public ResourcesManager()
+	public ResourcesManager(bool cleanupSharedState = true)
 	{
 		m_vDatabase = new DatabaseManager();
 		// P4: purge expired shield/guard/revenge entries on startup
-		CombatStateManager.Cleanup();
+        if (cleanupSharedState) CombatStateManager.Cleanup();
 	}
 
 	internal static object GetPlayerLock(long playerId)
@@ -60,6 +61,10 @@ internal class ResourcesManager : IDisposable
 
 	internal static Level FindOnlinePlayer(long playerId)
 	{
+#if HBS_NATIVE
+        var native = UCS.Core.Distribution.Native.NativeFrameContext.Current;
+        if (native != null && (native.IsSharedService || native.PlayerId != playerId)) return null;
+#endif
 		lock (OnlinePlayersLock)
 		{
 			return m_vOnlinePlayers.TryGetValue(playerId, out Level player) ? player : null;
@@ -85,7 +90,7 @@ internal class ResourcesManager : IDisposable
 
 	public static void AddClient(Device Client)
 	{
-		m_vClients.TryAdd(Client.Socket.Handle, Client);
+		m_vClients.TryAdd(Client.SocketHandle, Client);
 	}
 
 	public static void DropClient(IntPtr socketHandle)
@@ -109,6 +114,32 @@ internal class ResourcesManager : IDisposable
 			Logger.WriteError("[MongoDB] client cleanup failed; unsaved state retained: " + ex.Message);
 		}
 	}
+
+    // A failed native transaction must discard its mutable Level and crypto
+    // session rather than run the legacy logout-save path outside that transaction.
+    internal static void ForgetNativeClient(Device client)
+    {
+        if (client == null) return;
+        m_vClients.TryRemove(client.SocketHandle, out _);
+        Level level = client.Player;
+        if (level?.Avatar == null) return;
+        lock (GetPlayerLock(level.Avatar.UserID))
+        {
+            bool removedOnline = false;
+            lock (OnlinePlayersLock)
+            {
+                if (m_vOnlinePlayers.TryGetValue(level.Avatar.UserID, out Level online) && online == level && online.Client == client)
+                    removedOnline = m_vOnlinePlayers.Remove(level.Avatar.UserID);
+            }
+            if (removedOnline) Program.TitleD();
+            if (m_vInMemoryLevels.TryGetValue(level.Avatar.UserID, out Level memory) && memory == level && level.Client == client)
+                m_vInMemoryLevels.TryRemove(level.Avatar.UserID, out _);
+            if (PendingPlayerSaves.TryGetValue(level.Avatar.UserID, out Level dirty) && dirty == level)
+                PendingPlayerSaves.TryRemove(level.Avatar.UserID, out _);
+            if (level.Client == client) level.Client = null;
+            client.Player = null;
+        }
+    }
 
 	public static void DropClient(Device client)
 	{
@@ -150,6 +181,9 @@ internal class ResourcesManager : IDisposable
 
 	public static Level GetPlayer(long id, string token)
 	{
+#if HBS_NATIVE
+        UCS.Core.Distribution.Native.NativePersistence.AssertPlayerWrite(id);
+#endif
 		lock (GetPlayerLock(id))
 		{
 			if (PendingPlayerSaves.TryGetValue(id, out Level pending))
@@ -232,7 +266,7 @@ internal class ResourcesManager : IDisposable
 					stale.Client.Player = null;
 					try
 					{
-						stale.Client.Socket.Close(2);
+						stale.Client.CloseTransport();
 					}
 					catch (Exception)
 					{
@@ -337,6 +371,13 @@ internal class ResourcesManager : IDisposable
 
 	public static void SendMessageToAllOnlinePlayers(Message msg)
 	{
+#if HBS_NATIVE
+        if (UCS.Core.Distribution.Native.NativeFrameContext.Current != null)
+        {
+            msg.Encode();
+            if (UCS.Core.Distribution.Native.NativePlayerEffects.RouteAllPacket(msg.Identifier, msg.Data.ToArray())) return;
+        }
+#endif
 		foreach (Level item in m_vInMemoryLevels.Values.ToList())
 		{
 			msg.setDevice(item.Client);
@@ -346,6 +387,9 @@ internal class ResourcesManager : IDisposable
 
 	public static void SendAllianceStreamEntryToAllOnlinePlayers(AllianceStreamEntry entry)
 	{
+#if HBS_NATIVE
+        if (UCS.Core.Distribution.Native.NativePlayerEffects.RouteAllPacket(24312, entry.Encode)) return;
+#endif
 		foreach (Level item in m_vInMemoryLevels.Values.ToList())
 		{
 			item.Client.SendAllianceStreamEntry(entry);
@@ -356,11 +400,22 @@ internal class ResourcesManager : IDisposable
 	// to push member add/remove updates only to the force, not everyone online.
 	public static List<Level> GetOnlineAllianceMembers(long allianceId)
 	{
+#if HBS_NATIVE
+        if (UCS.Core.Distribution.Native.NativeSharedRpc.IsRemote)
+        {
+            long ownPlayer = UCS.Core.Distribution.Native.NativeFrameContext.Current?.PlayerId ?? 0;
+            return m_vInMemoryLevels.Values.Where(l => l.Avatar != null && l.Avatar.UserID == ownPlayer
+                && l.Avatar.AllianceId == allianceId && allianceId != 0).ToList();
+        }
+#endif
 		return m_vInMemoryLevels.Values.Where((Level l) => l.Avatar != null && l.Avatar.AllianceId == allianceId && allianceId != 0L).ToList();
 	}
 
 	public static void SendAllianceStreamEntryToAllianceMembers(long allianceId, AllianceStreamEntry entry)
 	{
+#if HBS_NATIVE
+        if (UCS.Core.Distribution.Native.NativePlayerEffects.RouteAlliancePacket(allianceId, 24312, entry.Encode)) return;
+#endif
 		foreach (Level item in GetOnlineAllianceMembers(allianceId))
 		{
 			item.Client.SendAllianceStreamEntry(entry);
@@ -372,6 +427,16 @@ internal class ResourcesManager : IDisposable
 	// 2..6 and null-derefs anything else. Stream 0 is the battle log.
 	internal static void SendAvatarStreamEntryToAllianceMembers(long allianceId, UCS.Logic.StreamEntry.AvatarStreamEntry entry, int streamType = 0)
 	{
+#if HBS_NATIVE
+        if (UCS.Core.Distribution.Native.NativeFrameContext.Current != null)
+        {
+            var body = new List<byte>();
+            body.AddInt(entry.StreamEntryType);
+            body.AddInt(streamType);
+            body.AddRange(entry.Encode);
+            if (UCS.Core.Distribution.Native.NativePlayerEffects.RouteAlliancePacket(allianceId, 24412, body.ToArray())) return;
+        }
+#endif
 		foreach (Level item in GetOnlineAllianceMembers(allianceId))
 		{
 			item.Client.SendAvatarStreamEntry(entry, streamType);

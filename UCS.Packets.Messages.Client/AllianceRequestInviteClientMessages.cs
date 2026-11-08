@@ -80,6 +80,22 @@ internal class RespondToAllianceJoinRequestMessage : Message
 		{
 			return;
 		}
+#if HBS_NATIVE
+        if (UCS.Core.Distribution.Native.NativeFrameContext.Current != null)
+        {
+            AllianceMember member = new AllianceMember { AvatarId = RequesterId, Name = "", Level = 1, Score = 0, Role = 1 };
+            if (UCS.Database.GameStateStore.TryReadPlayer(RequesterId, out string savedAvatar, out _))
+            {
+                var saved = Newtonsoft.Json.Linq.JObject.Parse(savedAvatar);
+                member.Name = saved.Value<string>("PlayerName") ?? "";
+                member.Level = saved.Value<int?>("Level") ?? 1;
+                member.Score = saved.Value<int?>("VictoryPoint") ?? 0;
+            }
+            AllianceManager.Join(a, member);
+            UCS.Core.Distribution.Native.NativePlayerEffects.RouteMembership(RequesterId, a.AllianceId);
+            return;
+        }
+#endif
 		if (ResourcesManager.m_vInMemoryLevels.TryGetValue(RequesterId, out Level req))
 		{
 			AllianceJoinHelper.Join(req.Client, a);

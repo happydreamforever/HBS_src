@@ -44,7 +44,7 @@ internal class MemoryThread : IDisposable
 			{
 				if (!item.Client.IsClientSocketConnected())
 				{
-					item.Client.Socket.Close();
+					item.Client.CloseTransport();
 					ResourcesManager.DropClient(item.Client.SocketHandle);
 				}
 			}

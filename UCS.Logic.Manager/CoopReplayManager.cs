@@ -1,3 +1,4 @@
+using UCS.Core.Distribution.Native;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -226,6 +227,13 @@ internal static class CoopReplayManager
 		long replayId = DateTime.UtcNow.Ticks;
 		JObject replay = BuildReplayJson(recording);
 		CoopAttackStreamEntry entry = BuildLogEntry(recording, device, replayId, won);
+
+        if (NativeSharedRpc.IsRemote)
+        {
+            NativeSharedRpc.Invoke("CoopReplayStore", "Store", new object[] { recording, replayId, replay, entry.SaveToJObject.ToString(Formatting.None) });
+            device.PendingCoopRecording = null;
+            return entry;
+        }
 
 		List<Level> onlineMembers;
 		lock (Lock)
@@ -572,8 +580,49 @@ internal static class CoopReplayManager
 
 	// HomeBattleReplayMessage (14114) resolves a Watch tap here first; the
 	// ActivityReplay fixtures answer the ids they own.
+#if HBS_NATIVE
+    internal static void StoreSharedReplay(Recording recording, long replayId, JObject replay, string entryJson)
+    {
+        List<long> recipients = new List<long>();
+        lock (Lock)
+        {
+            JObject store = LoadStore();
+            StoreReplay(store, recording, replayId, replay);
+            Alliance alliance = AllianceManager.Get(recording.AllianceId);
+            if (alliance?.Members != null)
+                foreach (AllianceMember member in alliance.Members)
+                {
+                    QueuePending(store, member.AvatarId, entryJson);
+                    recipients.Add(member.AvatarId);
+                }
+            SaveStore(store);
+        }
+        foreach (long recipient in recipients)
+            NativeFrameContext.EnqueuePlayerEffect(recipient, "coop.pending", new JObject());
+    }
+
+    internal static List<string> TakeSharedPendingEntries(long playerId)
+    {
+        lock (Lock)
+        {
+            JObject store = LoadStore();
+            if (!(store["pending"] is JObject pending) || !(pending[playerId.ToString()] is JArray queue))
+                return new List<string>();
+            var result = queue.Select(value => value.Value<string>()).ToList();
+            pending.Remove(playerId.ToString());
+            SaveStore(store);
+            return result;
+        }
+    }
+#endif
+
 	internal static bool TryLoadReplay(long replayId, out string replayJson)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            replayJson = NativeSharedRpc.Invoke<string>("CoopReplayStore", "Load", new object[] { replayId });
+            return replayJson != null;
+        }
 		replayJson = null;
 		lock (Lock)
 		{
@@ -600,7 +649,11 @@ internal static class CoopReplayManager
 		{
 			return;
 		}
-		List<string> queued;
+        List<string> queued;
+        if (NativeSharedRpc.IsRemote)
+            queued = NativeSharedRpc.Invoke<List<string>>("CoopReplayStore", "TakePending", new object[] { avatar.UserID });
+        else
+        {
 		lock (Lock)
 		{
 			JObject store = LoadStore();
@@ -612,6 +665,8 @@ internal static class CoopReplayManager
 			pending.Remove(avatar.UserID.ToString());
 			SaveStore(store);
 		}
+        }
+
 		foreach (string json in queued)
 		{
 			try

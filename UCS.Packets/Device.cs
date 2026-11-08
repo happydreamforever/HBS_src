@@ -1,5 +1,7 @@
 using System;
 using System.Net.Sockets;
+using System.Threading;
+using UCS.Core.Distribution.Native;
 using UCS.Core;
 using UCS.Core.Network;
 using UCS.Helpers;
@@ -14,6 +16,32 @@ namespace UCS.Packets;
 
 internal class Device
 {
+    private static long _nextNativeHandle;
+    internal INativeSessionTransport NativeTransport;
+    internal string NativeSessionId;
+    internal long NativeAuthenticatedPlayerId;
+    internal string NativePassToken;
+    internal Action<Exception> NativeFailure;
+
+    internal Device(string sessionId, long playerId, string passToken, INativeSessionTransport transport)
+    {
+        if (string.IsNullOrEmpty(sessionId) || playerId <= 0 || string.IsNullOrEmpty(passToken) || transport == null)
+            throw new ArgumentException("A native session requires authenticated player binding");
+        NativeSessionId = sessionId;
+        NativeAuthenticatedPlayerId = playerId;
+        NativePassToken = passToken;
+        NativeTransport = transport;
+        Keys = new Crypto();
+        SocketHandle = new IntPtr(-Interlocked.Increment(ref _nextNativeHandle));
+    }
+
+    internal void CloseTransport()
+    {
+        if (NativeTransport != null) { NativeTransport.Close(); return; }
+        if (TlsConnection != null) { TlsConnection.Dispose(); return; }
+        Socket?.Dispose();
+    }
+
 	private readonly object _preLoginSyncRoot = new object();
 	internal readonly object SendSyncRoot = new object();
 
@@ -131,6 +159,10 @@ internal class Device
 	// Used to notify the client app that gameplay has started and loading is done.
 	internal bool FirstExecuteCommandsProcessed = false;
 
+    // Durable native spectator subscription generations; included in session snapshots.
+    internal string PendingLiveSpectateSubscription;
+    internal string ActiveLiveSpectateSubscription;
+
 	// Consecutive client frames that failed to decrypt even after the nonce
 	// resync probe. A session whose key line is truly foreign (observed after
 	// the client re-logged on a second socket while keeping the first) can
@@ -150,7 +182,7 @@ internal class Device
 
 	public byte _AddBool_BoolCounter;
 
-	internal bool Connected => TlsConnection != null ? TlsConnection.IsConnected
+	internal bool Connected => NativeTransport != null ? NativeTransport.IsConnected : TlsConnection != null ? TlsConnection.IsConnected
 		: Socket.Connected && (!Socket.Poll(1000, SelectMode.SelectRead) || Socket.Available != 0);
 
 	public Device(Socket so)
@@ -170,6 +202,7 @@ internal class Device
 
 	public bool IsClientSocketConnected()
 	{
+        if (NativeTransport != null) return NativeTransport.IsConnected;
 		if (TlsConnection != null) return TlsConnection.IsConnected;
 		try
 		{
@@ -238,6 +271,7 @@ internal class Device
 					}
 					catch (System.Security.Cryptography.CryptographicException ex)
 					{
+                        if (NativeTransport != null) { NativeFailure?.Invoke(ex); throw; }
 						// A frame the resync probe could not open. Log the first
 						// miss of a streak in full, then one line each; after a
 						// handful the session is cryptographically dead - kill the
@@ -276,6 +310,7 @@ internal class Device
 					}
 					catch (Exception ex)
 					{
+                        if (NativeTransport != null) { NativeFailure?.Invoke(ex); throw; }
 						Logger.WriteDebug("接收来自客户端的消息时发生异常！");
 						Logger.WriteDebug("【异常类型】 " + ex.ToString());
 						Logger.WriteDebug("【异常来源】 " + ex.Message);

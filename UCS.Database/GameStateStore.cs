@@ -53,15 +53,20 @@ internal static class GameStateStore
             // Claim the runtime atomically before creating any gameplay indexes
             // or counters. The same marker is used by distributed startup, so two
             // different runtimes cannot both claim a previously empty database.
+#if HBS_NATIVE
+            const string expectedRuntime = "HBS.Native.v1";
+#else
+            const string expectedRuntime = "HBS.Legacy.v1";
+#endif
             var runtimeMetadata = Mongo.Database.GetCollection<BsonDocument>("distributed_metadata");
             try
             {
                 runtimeMetadata.UpdateOne(new BsonDocument("_id", "runtime"),
-                    Builders<BsonDocument>.Update.SetOnInsert("Kind", "HBS.Legacy.v1"),
+                    Builders<BsonDocument>.Update.SetOnInsert("Kind", expectedRuntime),
                     new UpdateOptions { IsUpsert = true });
             }
             catch (MongoWriteException error) when (error.WriteError.Category == ServerErrorCategory.DuplicateKey) { }
-            if (runtimeMetadata.Find(new BsonDocument("_id", "runtime")).First()["Kind"].AsString != "HBS.Legacy.v1")
+            if (runtimeMetadata.Find(new BsonDocument("_id", "runtime")).First()["Kind"].AsString != expectedRuntime)
                 throw new InvalidOperationException("This database belongs to the distributed runtime; the legacy HBS server cannot write it.");
             Players.Indexes.CreateOne(new CreateIndexModel<BsonDocument>(
                 Builders<BsonDocument>.IndexKeys.Ascending("PlayerId"),
@@ -268,6 +273,9 @@ internal static class GameStateStore
     public static void WritePlayer(long id, string avatarJson, string homeJson)
     {
         Initialize();
+#if HBS_NATIVE
+        UCS.Core.Distribution.Native.NativePersistence.AssertPlayerWrite(id);
+#endif
         var parsed = ValidatePlayer(id, avatarJson, homeJson);
         // Reserve first: a counter failure must not report an already committed
         // player/reward write as failed. Gaps in numeric IDs are harmless.
@@ -314,6 +322,9 @@ internal static class GameStateStore
 
     private static void SaveComponent(long id, string field, string json)
     {
+#if HBS_NATIVE
+        UCS.Core.Distribution.Native.NativePersistence.AssertPlayerWrite(id);
+#endif
         if (!TryReadPlayer(id, out string avatar, out string home))
             throw new InvalidOperationException("Player does not exist in MongoDB: " + id);
         ValidatePlayer(id, field == "Avatar" ? json : avatar, field == "Home" ? json : home);

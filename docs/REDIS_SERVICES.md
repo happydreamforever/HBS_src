@@ -1,14 +1,17 @@
 # Redis services
 
-The separate opt-in distributed runtime is documented in [services/README.md](../services/README.md).
-This page describes the legacy server ranking extraction and its read-only transport.
-The two runtimes use distinct databases and Redis namespaces.
+The distributed native v30.125 runtime is documented in the
+[HBS.Native guide](../services/HBS.Native/README.md). It preserves the original
+game protocol, gameplay classes and MongoDB save schema, with fenced player
+workers, a TLS gateway, durable intents and recipient-owner effects over Redis.
+Follow that guide for the companion Android client and offline migration.
 
-This branch implements the first extraction: a standalone ranking worker and a
-bounded Redis Streams read-service transport. MongoDB remains authoritative.
-It does **not** enable multiple gameplay writers against one game database.
-Player ownership/fencing, gateway separation, alliance ownership, battle
-settlement and a transactional event outbox remain required for that topology.
+This page documents only the legacy server's earlier standalone ranking worker
+and bounded Redis Streams read-service transport. That extraction does not enable
+multiple legacy gameplay writers against one game database. MongoDB remains
+authoritative. The separate JSON command prototype is described in
+[services/README.md](../services/README.md); it uses a different gameplay schema
+and must use a separate database and Redis namespace.
 
 ## Run
 
@@ -99,17 +102,23 @@ HBS_TEST_REDIS_URI=127.0.0.1:6379,abortConnect=true \
   python3 tests/MongoPersistence.Tests/run.py --dotnet /path/to/dotnet
 ```
 
-## Remaining migration
+## Native gameplay migration
 
-Before gameplay can be partitioned across workers:
+The [native runtime](../services/HBS.Native/README.md) implements player ownership
+and epochs, native session/crypto checkpoints, durable operation receipts and
+intents, a transactional outbox, shared-manager RPC and ordered gateway replies
+and pushes. Its integration fixture runs original encrypted login/home packets
+through two player workers, cross-worker alliance operations and chat, and a live
+TCP worker-failover recovery. The original combat/result behavior is preserved.
 
-1. Define decoded command/response contracts independent of Device/socket state.
-2. Route each player to one worker with storage-enforced ownership epochs and
-   revision-conditional writes across every player mutation path.
-3. Add durable command IDs and transactional deduplication for spending/rewards.
-4. Replace shared PvP/replay records with entity-owned state and extract alliance
-   and battle coordination without direct access to other workers' live Levels.
-5. Add a transactional outbox for committed events and projection consumers.
-6. Separate the TCP gateway while retaining session nonce and response ordering.
-7. Load-test login bursts, reconnect storms, worker crashes and database outages
-   before enabling multiple gameplay writers.
+Shared operations currently pass through one authoritative shared-manager role
+because several original managers persist global aggregates. Personal player
+frames run concurrently; automatic per-alliance partitioning is still future
+work. Shared RPC and player commits use a recoverable intent workflow across
+separate transactions, not one transaction spanning processes.
+
+Keep the legacy writer stopped after the explicit native marker migration.
+Load-test login bursts, reconnect storms, shared-role contention, database outages
+and worker/gateway failures before directing production traffic to the native
+runtime. Neither this legacy ranking extraction nor the native integration tests
+establishes a throughput or player-count guarantee.

@@ -84,7 +84,9 @@ internal sealed class AuthService
         if (result != AuthRepository.RegisterResult.Ok || user == null)
         { statusCode = 503; return new JObject { ["error"] = "server_error" }; }
         EnsurePlayerSave(user.Id, user.PassToken, user.Username);
+#if !HBS_NATIVE
         PendingLoginCache.Record(clientIp ?? "", user.Id, user.PassToken);
+#endif
         Logger.Write($"auth: registered user '{user.Username}' as PlayerID {user.Id} (paired IP {clientIp})");
         statusCode = 200;
         return Response(user);
@@ -96,7 +98,9 @@ internal sealed class AuthService
         if (user == null)
         { statusCode = 401; return new JObject { ["error"] = "invalid_credentials" }; }
         EnsurePlayerSave(user.Id, user.PassToken, user.Username);
+#if !HBS_NATIVE
         PendingLoginCache.Record(clientIp ?? "", user.Id, user.PassToken);
+#endif
         Logger.Write($"auth: login user '{user.Username}' PlayerID {user.Id} (paired IP {clientIp})");
         statusCode = 200;
         return Response(user);

@@ -915,8 +915,7 @@ internal class HB_CheatMessage : Message
 				chatStreamEntry.SenderRole = Device.Player.Avatar.AllianceRole;
 					chatStreamEntry.ChatMessage = text.Split(new char[1] { ' ' }, 2)[1];
 					ResourcesManager.SendAllianceStreamEntryToAllOnlinePlayers(chatStreamEntry);
-					AllianceStreamMessage.UpdateStoredStream(stream =>
-						((JArray)stream["entries"]).Add(chatStreamEntry.SaveToJObject));
+					AllianceStreamMessage.AppendStoredEntry(chatStreamEntry.SaveToJObject);
 				}
 				break;
 		case "setrole":
@@ -929,7 +928,7 @@ internal class HB_CheatMessage : Message
 			case "clearstream":
 				if (Device.Player.Avatar.IsAdmin)
 				{
-					AllianceStreamMessage.UpdateStoredStream(stream => stream["entries"] = new JArray());
+					AllianceStreamMessage.ClearStoredStream();
 					Device.SendCommandFeedback("已清空数据库内的stream，你可以输入/allplayersrefresh让所有在线玩家重新登录。");
 				}
 			else
@@ -940,6 +939,14 @@ internal class HB_CheatMessage : Message
 		case "allplayersrefresh":
 			if (Device.Player.Avatar.IsAdmin)
 			{
+#if HBS_NATIVE
+                if (UCS.Core.Distribution.Native.NativeFrameContext.Current != null)
+                {
+                    foreach (long playerId in UCS.Database.GameStateStore.GetPlayerIds())
+                        UCS.Core.Distribution.Native.NativeFrameContext.EnqueuePlayerEffect(playerId, "session.error", new JObject { ["reason"] = 2333 });
+                    break;
+                }
+#endif
 				List<Device> list = ResourcesManager.m_vClients.Values.ToList();
 				for (int l = 0; l < list.Count; l++)
 				{
@@ -957,6 +964,13 @@ internal class HB_CheatMessage : Message
 				if (array.Length == 2)
 				{
 					long id = Convert.ToInt64(array[1]);
+#if HBS_NATIVE
+                    if (UCS.Core.Distribution.Native.NativeFrameContext.Current != null)
+                    {
+                        UCS.Core.Distribution.Native.NativeFrameContext.EnqueuePlayerEffect(id, "admin.ban", new JObject());
+                        break;
+                    }
+#endif
 					ClientAvatar clientAvatar2 = new ClientAvatar();
 					clientAvatar2.homeBaseManager = new HomeBaseManager(id, "testtesttoken");
 					clientAvatar2.LoadFromJSONHBSimple(id, "testtesttoken");

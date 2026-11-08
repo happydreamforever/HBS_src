@@ -1,3 +1,4 @@
+using UCS.Core.Distribution.Native;
 using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 using UCS.Database;
@@ -43,32 +44,74 @@ public static class OutpostManager
 
     public static long GetOwner(int levelId)
     {
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { levelId };
+            long remoteResult = NativeSharedRpc.Invoke<long>("OutpostManager", "GetOwner", remoteArguments);
+            return remoteResult;
+        }
+
         lock (_lock) return Outposts[levelId.ToString()]?.Value<long>("owner") ?? 0;
     }
 
     public static string GetNpcName(int levelId)
     {
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { levelId };
+            string remoteResult = NativeSharedRpc.Invoke<string>("OutpostManager", "GetNpcName", remoteArguments);
+            return remoteResult;
+        }
+
         lock (_lock) return Outposts[levelId.ToString()]?.Value<string>("npc");
     }
 
     public static string GetLevelFile(int levelId)
     {
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { levelId };
+            string remoteResult = NativeSharedRpc.Invoke<string>("OutpostManager", "GetLevelFile", remoteArguments);
+            return remoteResult;
+        }
+
         lock (_lock) return Outposts[levelId.ToString()]?.Value<string>("levelFile");
     }
 
     public static int GetOutpostRes(int levelId)
     {
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { levelId };
+            int remoteResult = NativeSharedRpc.Invoke<int>("OutpostManager", "GetOutpostRes", remoteArguments);
+            return remoteResult;
+        }
+
         lock (_lock) return Outposts[levelId.ToString()]?.Value<int>("res") ?? 0;
     }
 
     public static int GetOutpostProduction(int levelId)
     {
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { levelId };
+            int remoteResult = NativeSharedRpc.Invoke<int>("OutpostManager", "GetOutpostProduction", remoteArguments);
+            return remoteResult;
+        }
+
         lock (_lock) return Outposts[levelId.ToString()]?.Value<int>("production") ?? 0;
     }
 
     public static void Capture(int levelId, string npcName, string levelFile,
         int outpostRes, int outpostProduction, long ownerId)
     {
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { levelId, npcName, levelFile, outpostRes, outpostProduction, ownerId };
+            NativeSharedRpc.Invoke("OutpostManager", "Capture", remoteArguments);
+            return;
+        }
+
         lock (_lock)
         {
             Outposts[levelId.ToString()] = new JObject
@@ -86,6 +129,13 @@ public static class OutpostManager
 
     public static void Release(int levelId)
     {
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { levelId };
+            NativeSharedRpc.Invoke("OutpostManager", "Release", remoteArguments);
+            return;
+        }
+
         lock (_lock)
         {
             Outposts.Remove(levelId.ToString());
@@ -96,6 +146,13 @@ public static class OutpostManager
     // Returns the levelId of the first outpost owned by this player, or -1.
     public static int FindByOwner(long ownerId)
     {
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { ownerId };
+            int remoteResult = NativeSharedRpc.Invoke<int>("OutpostManager", "FindByOwner", remoteArguments);
+            return remoteResult;
+        }
+
         lock (_lock)
         {
             foreach (var prop in Outposts.Properties())
@@ -108,6 +165,13 @@ public static class OutpostManager
     // Returns the levelId matching both ownerId and a specific levelId (for multi-outpost).
     public static int FindByOwnerAndId(long ownerId, int levelId)
     {
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { ownerId, levelId };
+            int remoteResult = NativeSharedRpc.Invoke<int>("OutpostManager", "FindByOwnerAndId", remoteArguments);
+            return remoteResult;
+        }
+
         lock (_lock)
         {
             string key = levelId.ToString();

@@ -1,3 +1,4 @@
+using UCS.Core.Distribution.Native;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -51,7 +52,11 @@ public class Alliance
 		foreach (AllianceMember m in Members.ToList())
 		{
 			bool refreshed = false;
-			if (ResourcesManager.m_vInMemoryLevels.TryGetValue(m.AvatarId, out Level lvl))
+            bool ownMemory = true;
+#if HBS_NATIVE
+            ownMemory = NativeFrameContext.Current != null && NativeFrameContext.Current.PlayerId == m.AvatarId;
+#endif
+			if (ownMemory && ResourcesManager.m_vInMemoryLevels.TryGetValue(m.AvatarId, out Level lvl))
 			{
 				m.Name = lvl.Avatar.AvatarName ?? m.Name;
 				m.Level = lvl.Avatar.AvatarLevel < 1 ? 1 : lvl.Avatar.AvatarLevel;
@@ -213,8 +218,34 @@ public static class AllianceManager
 		}
 	}
 
+#if HBS_NATIVE
+    internal static bool SetNativeCoopAttacker(long allianceId, int baseIndex, string attackerName, string marker, string expectedMarker = null)
+    {
+        lock (_lock)
+        {
+            EnsureLoaded();
+            if (!_alliances.TryGetValue(allianceId, out Alliance alliance) || alliance.CoopMission?.Bases == null) return false;
+            int resolved = CoopMissionCatalog.ResolveBaseIndex(alliance.CoopMission.Bases, baseIndex);
+            if (resolved < 0 || resolved >= alliance.CoopMission.Bases.Count) return false;
+            CoopBase target = alliance.CoopMission.Bases[resolved];
+            if (expectedMarker != null && target.NativeLiveSession != expectedMarker) return false;
+            target.AttackerName = attackerName;
+            target.NativeLiveSession = marker;
+            Save(alliance);
+            return true;
+        }
+    }
+#endif
+
 	public static Alliance Create(string name, string description, int type, int badge, int requiredScore, bool chatFilterOn, AllianceMember founder)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { name, description, type, badge, requiredScore, chatFilterOn, founder };
+            Alliance remoteResult = NativeSharedRpc.Invoke<Alliance>("AllianceManager", "Create", remoteArguments);
+            return remoteResult;
+        }
+
 		lock (_lock)
 		{
 			EnsureLoaded();
@@ -240,6 +271,13 @@ public static class AllianceManager
 
 	public static Alliance Get(long id)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { id };
+            Alliance remoteResult = NativeSharedRpc.Invoke<Alliance>("AllianceManager", "Get", remoteArguments);
+            return remoteResult;
+        }
+
 		lock (_lock)
 		{
 			EnsureLoaded();
@@ -249,6 +287,13 @@ public static class AllianceManager
 
 	public static List<Alliance> All()
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] {  };
+            List<Alliance> remoteResult = NativeSharedRpc.Invoke<List<Alliance>>("AllianceManager", "All", remoteArguments);
+            return remoteResult;
+        }
+
 		lock (_lock)
 		{
 			EnsureLoaded();
@@ -261,6 +306,13 @@ public static class AllianceManager
 	// promoted, or disbanded while offline) and historically didn't persist AllianceId.
 	public static Alliance FindByMember(long avatarId)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { avatarId };
+            Alliance remoteResult = NativeSharedRpc.Invoke<Alliance>("AllianceManager", "FindByMember", remoteArguments);
+            return remoteResult;
+        }
+
 		lock (_lock)
 		{
 			EnsureLoaded();
@@ -270,6 +322,13 @@ public static class AllianceManager
 
 	public static List<Alliance> Search(string nameFilter)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { nameFilter };
+            List<Alliance> remoteResult = NativeSharedRpc.Invoke<List<Alliance>>("AllianceManager", "Search", remoteArguments);
+            return remoteResult;
+        }
+
 		lock (_lock)
 		{
 			EnsureLoaded();
@@ -283,6 +342,13 @@ public static class AllianceManager
 
 	public static void Join(Alliance a, AllianceMember m)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { a, m };
+            NativeSharedRpc.Invoke("AllianceManager", "Join", remoteArguments);
+            return;
+        }
+
 		lock (_lock)
 		{
 			EnsureLoaded();
@@ -299,6 +365,13 @@ public static class AllianceManager
 	// left, the next member is promoted. Returns true if removed.
 	public static bool RemoveMember(Alliance a, long avatarId)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { a, avatarId };
+            bool remoteResult = NativeSharedRpc.Invoke<bool>("AllianceManager", "RemoveMember", remoteArguments);
+            return remoteResult;
+        }
+
 		lock (_lock)
 		{
 			EnsureLoaded();
@@ -333,6 +406,13 @@ public static class AllianceManager
 
 	public static void SetRole(Alliance a, long avatarId, int role)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { a, avatarId, role };
+            NativeSharedRpc.Invoke("AllianceManager", "SetRole", remoteArguments);
+            return;
+        }
+
 		lock (_lock)
 		{
 			EnsureLoaded();
@@ -347,6 +427,13 @@ public static class AllianceManager
 
 	public static void AddRequest(Alliance a, long avatarId)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { a, avatarId };
+            NativeSharedRpc.Invoke("AllianceManager", "AddRequest", remoteArguments);
+            return;
+        }
+
 		lock (_lock)
 		{
 			EnsureLoaded();
@@ -361,6 +448,13 @@ public static class AllianceManager
 	// Returns true if avatarId had a pending request (now removed). Caller adds the member.
 	public static bool TakeRequest(Alliance a, long avatarId)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { a, avatarId };
+            bool remoteResult = NativeSharedRpc.Invoke<bool>("AllianceManager", "TakeRequest", remoteArguments);
+            return remoteResult;
+        }
+
 		lock (_lock)
 		{
 			EnsureLoaded();
@@ -375,6 +469,13 @@ public static class AllianceManager
 
 	public static void UpdateSettings(Alliance a, string description, int badge, int type, int requiredScore, bool chatFilterOn)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { a, description, badge, type, requiredScore, chatFilterOn };
+            NativeSharedRpc.Invoke("AllianceManager", "UpdateSettings", remoteArguments);
+            return;
+        }
+
 		lock (_lock)
 		{
 			EnsureLoaded();
@@ -389,6 +490,13 @@ public static class AllianceManager
 
 	public static void CollectIntel(long allianceId, long avatarId)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { allianceId, avatarId };
+            NativeSharedRpc.Invoke("AllianceManager", "CollectIntel", remoteArguments);
+            return;
+        }
+
 		lock (_lock)
 		{
 			EnsureLoaded();
@@ -403,11 +511,27 @@ public static class AllianceManager
 
 	public static List<CoopMissionConfiguration> GetCoopMissionConfigurations()
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] {  };
+            List<CoopMissionConfiguration> remoteResult = NativeSharedRpc.Invoke<List<CoopMissionConfiguration>>("AllianceManager", "GetCoopMissionConfigurations", remoteArguments);
+            return remoteResult;
+        }
+
 		return CoopMissionCatalog.GetConfigurations();
 	}
 
 	public static bool TryStartCoopMission(long allianceId, int missionId, out Alliance alliance, out string failureReason)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { allianceId, missionId, null, null };
+            bool remoteResult = NativeSharedRpc.Invoke<bool>("AllianceManager", "TryStartCoopMission", remoteArguments);
+            alliance = NativeSharedRpc.Argument<Alliance>(remoteArguments[2]);
+            failureReason = NativeSharedRpc.Argument<string>(remoteArguments[3]);
+            return remoteResult;
+        }
+
 		lock (_lock)
 		{
 			EnsureLoaded();
@@ -453,6 +577,15 @@ public static class AllianceManager
 
 	public static bool TryGetCoopBase(long allianceId, int baseIndex, out Alliance alliance, out CoopBase coopBase)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { allianceId, baseIndex, null, null };
+            bool remoteResult = NativeSharedRpc.Invoke<bool>("AllianceManager", "TryGetCoopBase", remoteArguments);
+            alliance = NativeSharedRpc.Argument<Alliance>(remoteArguments[2]);
+            coopBase = NativeSharedRpc.Argument<CoopBase>(remoteArguments[3]);
+            return remoteResult;
+        }
+
 		lock (_lock)
 		{
 			EnsureLoaded();
@@ -482,6 +615,15 @@ public static class AllianceManager
 
 	public static bool TryUpdateCoopBaseNote(long allianceId, int baseIndex, string note, string editorName, out Alliance alliance, out CoopBase coopBase)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { allianceId, baseIndex, note, editorName, null, null };
+            bool remoteResult = NativeSharedRpc.Invoke<bool>("AllianceManager", "TryUpdateCoopBaseNote", remoteArguments);
+            alliance = NativeSharedRpc.Argument<Alliance>(remoteArguments[4]);
+            coopBase = NativeSharedRpc.Argument<CoopBase>(remoteArguments[5]);
+            return remoteResult;
+        }
+
 		lock (_lock)
 		{
 			if (!TryGetCoopBase(allianceId, baseIndex, out alliance, out coopBase))
@@ -501,6 +643,15 @@ public static class AllianceManager
 
 	public static bool TryRegisterCoopAttack(long allianceId, int baseIndex, out Alliance alliance, out CoopBase coopBase)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { allianceId, baseIndex, null, null };
+            bool remoteResult = NativeSharedRpc.Invoke<bool>("AllianceManager", "TryRegisterCoopAttack", remoteArguments);
+            alliance = NativeSharedRpc.Argument<Alliance>(remoteArguments[2]);
+            coopBase = NativeSharedRpc.Argument<CoopBase>(remoteArguments[3]);
+            return remoteResult;
+        }
+
 		lock (_lock)
 		{
 			if (!TryGetCoopBase(allianceId, baseIndex, out alliance, out coopBase))
@@ -531,6 +682,15 @@ public static class AllianceManager
 	// feeds, which must agree with the checks below.
 	public static int TryRegisterCoopSabotage(long allianceId, long avatarId, int baseIndex, out Alliance alliance, out CoopBase coopBase)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { allianceId, avatarId, baseIndex, null, null };
+            int remoteResult = NativeSharedRpc.Invoke<int>("AllianceManager", "TryRegisterCoopSabotage", remoteArguments);
+            alliance = NativeSharedRpc.Argument<Alliance>(remoteArguments[3]);
+            coopBase = NativeSharedRpc.Argument<CoopBase>(remoteArguments[4]);
+            return remoteResult;
+        }
+
 		lock (_lock)
 		{
 			EnsureLoaded();
@@ -607,6 +767,15 @@ public static class AllianceManager
 	// cost keeps climbing like a real operation would.
 	public static bool HealCoopBase(long allianceId, int baseIndex, out Alliance alliance, out CoopBase coopBase)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { allianceId, baseIndex, null, null };
+            bool remoteResult = NativeSharedRpc.Invoke<bool>("AllianceManager", "HealCoopBase", remoteArguments);
+            alliance = NativeSharedRpc.Argument<Alliance>(remoteArguments[2]);
+            coopBase = NativeSharedRpc.Argument<CoopBase>(remoteArguments[3]);
+            return remoteResult;
+        }
+
 		lock (_lock)
 		{
 			EnsureLoaded();
@@ -644,6 +813,14 @@ public static class AllianceManager
 
 	public static bool TryMarkCoopSummaryReported(long allianceId, out Alliance alliance)
 	{
+        if (NativeSharedRpc.IsRemote)
+        {
+            object[] remoteArguments = new object[] { allianceId, null };
+            bool remoteResult = NativeSharedRpc.Invoke<bool>("AllianceManager", "TryMarkCoopSummaryReported", remoteArguments);
+            alliance = NativeSharedRpc.Argument<Alliance>(remoteArguments[1]);
+            return remoteResult;
+        }
+
 		lock (_lock)
 		{
 			EnsureLoaded();

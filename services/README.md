@@ -1,20 +1,35 @@
-# Distributed HBS runtime
+# HBS service runtimes
 
-This directory contains an opt-in .NET 8 service runtime implementing the proposed
-ownership/message architecture. It has independent gateway, auth, player,
-alliance, battle, ranking, notification, scheduler and job roles. Redis Streams
-carry inter-process commands/replies/events; MongoDB is authoritative.
+Use [HBS.Native](HBS.Native/README.md) for the distributed native v30.125 game.
+It runs the original packet handlers, native cryptography, CSV/gameplay classes
+and existing MongoDB save schema across TLS gateways, player workers and an
+authoritative shared-state role. Each worker handles several players, with
+ordered frames per player and concurrency across players. The native guide covers
+the companion Android client, offline database migration, deployment, durable
+intent recovery and real native integration tests.
 
-**Compatibility boundary:** this runtime is not a drop-in replacement for the
-native v30.125 game server. Its gateway uses the explicit command protocol below.
-The existing Device/Message handlers, original game CSV simulation, map/scouting
-features and native cryptographic handshake have not been migrated to these
-services. A native-client adapter and trusted combat validator are required before
-existing game clients can use this runtime. No synthetic combat validator grants
-rewards on behalf of the real game engine. The legacy executable and the earlier
-`--ranking-worker` remain available.
+The shared role currently serializes the original shared manager aggregates;
+automatic per-alliance partitioning and measured production capacity are not
+provided. Follow the native guide's operating limits and load-test the deployment.
 
-The new store refuses databases containing legacy `Players`, `Users`, `GameState`
+The legacy executable and its optional read-only `--ranking-worker` also remain
+available; see [the legacy ranking transport](../docs/REDIS_SERVICES.md). Do not
+run legacy and native gameplay writers against the same active database.
+
+## Separate JSON command prototype
+
+The rest of this page documents **HBS.Distributed**, the earlier opt-in .NET 8
+JSON command prototype. It has independent gateway, auth, player, alliance,
+battle, ranking, notification, scheduler and job roles. Redis Streams carry
+inter-process commands/replies/events; MongoDB is authoritative.
+
+**Compatibility boundary:** HBS.Distributed uses the explicit JSON command
+protocol and alternate gameplay schema below. Its fixture catalog and battle
+validation integration are separate from the original game engine. Native game
+clients use HBS.Native and its companion client bridge instead. The prototype
+does not supply a trusted native combat adapter or grant synthetic combat rewards.
+
+The prototype store refuses databases containing legacy `Players`, `Users`, `GameState`
 or `Clans` collections. Conversely, legacy startup refuses a database with the
 distributed runtime marker. Use a separate database and Redis namespace. There is
 no automatic conversion of legacy saves into a different gameplay schema.

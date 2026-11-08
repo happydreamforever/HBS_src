@@ -70,18 +70,28 @@ internal class Authentication : Message
 	{
 		byte[] source = Reader.ReadBytes(Length);
 		Device.Keys.PublicKey = source.Take(32).ToArray();
-		Logger.WriteDebug("Device.Keys.PublicKey: " + Device.Keys.PublicKey.ToList().BytesToHexa());
+		#if !HBS_NATIVE
+		if (Device.NativeTransport == null) Logger.WriteDebug("Device.Keys.PublicKey: " + Device.Keys.PublicKey.ToList().BytesToHexa());
+#endif
 		Blake2BHasher blake2BHasher = new Blake2BHasher();
 		blake2BHasher.Update(Device.Keys.PublicKey);
 		blake2BHasher.Update(Key.PublicKey);
 		Device.Keys.RNonce = blake2BHasher.Finish();
 		source = Sodium.Decrypt(source.Skip(32).ToArray(), Device.Keys.RNonce, Key.PrivateKey, Device.Keys.PublicKey);
 		Device.Keys.SNonce = source.Skip(24).Take(24).ToArray();
-		Logger.WriteDebug("decrypted Buffer 前24字节: " + source.Take(24).ToList().BytesToHexa());
-		Logger.WriteDebug("decrypted Buffer 全部内容: " + source.ToList().BytesToHexa());
-		Logger.WriteDebug("Device.Keys.SNonce: " + Device.Keys.SNonce.ToList().BytesToHexa());
+		#if !HBS_NATIVE
+		if (Device.NativeTransport == null) Logger.WriteDebug("decrypted Buffer 前24字节: " + source.Take(24).ToList().BytesToHexa());
+#endif
+		#if !HBS_NATIVE
+		if (Device.NativeTransport == null) Logger.WriteDebug("decrypted Buffer 全部内容: " + source.ToList().BytesToHexa());
+#endif
+		#if !HBS_NATIVE
+		if (Device.NativeTransport == null) Logger.WriteDebug("Device.Keys.SNonce: " + Device.Keys.SNonce.ToList().BytesToHexa());
+#endif
 		Reader = new Reader(source.Skip(48).ToArray());
-		Logger.Write("LoginMessage Data: " + source.Skip(48).ToList().BytesToHexa());
+		#if !HBS_NATIVE
+		if (Device.NativeTransport == null) Logger.Write("LoginMessage Data: " + source.Skip(48).ToList().BytesToHexa());
+#endif
 		Length = source.Length;
 	}
 
@@ -106,7 +116,9 @@ internal class Authentication : Message
 		Reader.ReadString();
 		Logger.WriteDebug("=== Authentication 10101 ===");
 		Logger.WriteDebug($"UserID -> {UserID}");
-		Logger.WriteDebug("UserToken -> " + UserToken);
+		#if !HBS_NATIVE
+		if (Device.NativeTransport == null) Logger.WriteDebug("UserToken -> " + UserToken);
+#endif
 		Logger.WriteDebug($"MajorVersion -> {MajorVersion}");
 		Logger.WriteDebug($"ContentVersion -> {ContentVersion}");
 		Logger.WriteDebug($"MinorVersion -> {MinorVersion}");
@@ -247,6 +259,25 @@ internal class Authentication : Message
 
 	private void CheckClient()
 	{
+        if (Device.NativeTransport != null)
+        {
+            // The launcher/gateway binds this connection by an authenticated
+            // ticket, independent of IP or native SharedPreferences credentials.
+            long boundId = Device.NativeAuthenticatedPlayerId;
+            string boundToken = Device.NativePassToken;
+            if (boundId <= 0 || string.IsNullOrEmpty(boundToken)
+                || !new UCS.Database.AuthRepository(string.Empty).VerifyToken(boundId, boundToken))
+                throw new System.Security.Cryptography.CryptographicException("Native player binding is invalid");
+            UserID = boundId;
+            UserToken = boundToken;
+            lock (ResourcesManager.GetPlayerLock(UserID))
+            {
+                player_level = ResourcesManager.GetPlayer(UserID, UserToken);
+                LogUser();
+            }
+            return;
+        }
+
 		// Always check the IP-pairing cache first.  If the launcher just did
 		// /api/login from this IP, that pairing wins regardless of what the
 		// game has cached locally — otherwise the game would keep sending the

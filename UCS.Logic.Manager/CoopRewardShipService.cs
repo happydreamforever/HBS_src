@@ -60,6 +60,47 @@ internal static class CoopRewardShipService
 		index.Initialized = true;
 	}
 
+    // Persist only IDs that were actually published, bound to their current
+    // array positions. Recreating Device/JSON objects must not allocate a new
+    // ID epoch or resurrect holes left by already-collected ships.
+    internal static JObject CapturePersistentSessionIndex(Device device, JObject home)
+    {
+        if (device == null || !SessionIndexes.TryGetValue(device, out var index) || !index.Initialized) return null;
+        var objects = new JObject();
+        if (home?["resource_ships"] is JArray ships)
+            foreach (var entry in index.ByObjectId)
+                for (int position = 0; position < ships.Count; position++)
+                    if (ReferenceEquals(ships[position], entry.Value))
+                    {
+                        objects[entry.Key.ToString(System.Globalization.CultureInfo.InvariantCulture)] = position;
+                        break;
+                    }
+        return new JObject { ["initialized"] = true, ["objects"] = objects };
+    }
+
+    internal static void RestorePersistentSessionIndex(Device device, JObject home, JObject snapshot)
+    {
+        if (device == null || snapshot == null) return;
+        if (snapshot.Value<bool>("initialized") != true || snapshot["objects"] is not JObject objects || objects.Count > 10000)
+            throw new InvalidOperationException("Invalid native resource ship index snapshot");
+        JArray ships = home?["resource_ships"] as JArray;
+        if (ships == null && objects.Count != 0) throw new InvalidOperationException("Native resource ship snapshot has no home array");
+        var restored = new Dictionary<int, JObject>();
+        foreach (var property in objects.Properties())
+        {
+            if (!int.TryParse(property.Name, out int id) || id < FirstResourceShipObjectId || property.Value.Type != JTokenType.Integer)
+                throw new InvalidOperationException("Invalid published native resource ship ID");
+            int position = property.Value.Value<int>();
+            if (position < 0 || ships == null || position >= ships.Count || ships[position] is not JObject ship)
+                throw new InvalidOperationException("Native resource ship snapshot position is invalid");
+            restored[id] = ship;
+        }
+        var index = SessionIndexes.GetValue(device, static _ => new ResourceShipSessionIndex());
+        index.ByObjectId.Clear();
+        foreach (var entry in restored) index.ByObjectId[entry.Key] = entry.Value;
+        index.Initialized = true;
+    }
+
 	// Resolve only IDs published for this device's loaded home. Never infer a
 	// runtime ID from the current (possibly compacted) JSON array during a claim.
 	internal static bool TryResolveSessionShip(Device device, JObject home, int objectId, out JObject ship)

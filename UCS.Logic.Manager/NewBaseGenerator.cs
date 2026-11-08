@@ -12,7 +12,7 @@ public class NewBaseGenerator
 {
 	private const int TRY_LIMIT = 1000;
 
-	private static Random rand;
+	private Random rand;
 
 	private Dictionary<string, int[,]> AllPatterns;
 
@@ -76,7 +76,7 @@ public class NewBaseGenerator
 
 	private JArray GameObjectPool = new JArray();
 
-	private static ValueProvider VProvider;
+	private ValueProvider VProvider;
 
 	private JObject __temp = new JObject();
 
@@ -1045,7 +1045,7 @@ public class NewBaseGenerator
 		return null;
 	}
 
-	public static void overrideIntArray(ref int[,] arr, JToken NumOverrides = null)
+	public void overrideIntArray(ref int[,] arr, JToken NumOverrides = null)
 	{
 		if (NumOverrides == null)
 		{
