@@ -1,0 +1,17 @@
+{
+  "startingResources": { "gold": 1000, "wood": 1000 },
+  "startingArmy": { "rifleman": 4 },
+  "unitPower": { "rifleman": 10 },
+  "buildings": {
+    "hq": [
+      { "gold": 100, "wood": 100, "durationSeconds": 60, "defense": 20 },
+      { "gold": 200, "wood": 200, "durationSeconds": 120, "defense": 40 }
+    ]
+  },
+  "attackGoldCost": 10,
+  "victoryGold": 20,
+  "defenderGoldLoss": 10,
+  "victoryPoints": 5,
+  "maxAllianceMembers": 50,
+  "battleLifetimeSeconds": 300
+}

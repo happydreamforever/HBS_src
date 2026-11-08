@@ -13,7 +13,7 @@
     <!-- Old net8 test output can survive a branch update because bin/obj are
          ignored by Git. Keep every nested build/test tree out of this SDK
          project's implicit Compile, None, and assembly candidate globs. -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);tests/**;**/bin/**;**/obj/**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests/**;services/**;**/bin/**;**/obj/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>

@@ -178,7 +178,7 @@ def main():
         (work / 'Config/server.properties').write_text(
             f'MongoConnectionString={uri}\nMongoDatabaseName={database}\n'
             f'LogLevel=0\nServerPort={game_port}\nUseWebAPI=false\nAnimation=false\n')
-        for stage in ('write', 'read'):
+        for stage in ('write', 'read', 'runtime-mismatch'):
             log = output / (stage + '.log')
             run([args.dotnet, str(assembly), stage], log, environment, cwd=work, timeout=180)
             result['stages'].append(stage_result(log))

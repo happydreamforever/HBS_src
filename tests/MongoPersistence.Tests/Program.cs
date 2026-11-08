@@ -45,7 +45,16 @@ internal static class Program
             string before = SaveFingerprint();
             if (_stage == "write" && Mongo.Database.ListCollectionNames().ToList().Count != 0)
                 throw new InvalidOperationException("Write stage requires a completely empty disposable hbs_test_* database.");
-            if (_stage == "startup-outage") await StartupUnavailableScenario();
+            if (_stage == "runtime-mismatch")
+            {
+                if (Mongo.Database.ListCollectionNames().ToList().Count != 0)
+                    throw new InvalidOperationException("Runtime guard stage requires a fresh disposable database");
+                Mongo.Database.GetCollection<BsonDocument>("distributed_metadata").InsertOne(new BsonDocument { ["_id"] = "runtime", ["Kind"] = "HBS.Distributed.v1" });
+                Throws<InvalidOperationException>(() => GameStateStore.Initialize(), "Legacy runtime refuses a distributed database");
+                Check(Mongo.Database.ListCollectionNames().ToList().SequenceEqual(new[] { "distributed_metadata" }),
+                    "Rejected legacy startup creates no gameplay collections or counters");
+            }
+            else if (_stage == "startup-outage") await StartupUnavailableScenario();
             else
             {
                 GameStateStore.Initialize();
@@ -77,6 +86,7 @@ internal static class Program
         if (string.IsNullOrEmpty(uri) || string.IsNullOrEmpty(database)
             || !database.StartsWith("hbs_test_", StringComparison.Ordinal))
             throw new ArgumentException("Set HBS_TEST_MONGO_URI to a private loopback mongod and HBS_TEST_MONGO_DATABASE to a disposable hbs_test_* database.");
+        if (_stage == "runtime-mismatch") database += "_runtime_guard";
         MongoUrl url = MongoUrl.Create(uri);
         if (url.Servers.Any(server => server.Host != "127.0.0.1" && server.Host != "localhost" && server.Host != "::1"))
             throw new ArgumentException("Integration tests refuse non-loopback Mongo endpoints.");
@@ -407,7 +417,13 @@ internal static class Program
             "Retaliation places the attacker on the destroyed primary slot, alive");
         Check(PvpTargetStore.PlaceRevengeTarget(Player, Player) == -1,
             "Retaliation refuses the victim's own id as the placed target");
-        Check(PvpTargetStore.PlaceRevengeTarget(raider, second) == -1,
+        // EnsurePlayer normally seeds this slot randomly. Pin a different live
+        // opponent so the existing-attacker idempotency path is not mistaken for
+        // an overwrite of an unrelated matchmaking target.
+        PvpTargetStore.ReplaceOpponent(raider, PvpTargetStore.DefaultTile, first);
+        Check(PvpTargetStore.PlaceRevengeTarget(raider, second) == -1
+            && PvpTargetStore.OpponentFor(raider, PvpTargetStore.DefaultTile) == first
+            && !PvpTargetStore.IsDestroyed(raider, PvpTargetStore.DefaultTile),
             "Retaliation never overwrites a live untouched matchmaking target");
         Check(PvpTargetStore.PlaceRevengeTarget(raider, second, allowLiveFallback: true) == PvpTargetStore.DefaultTile
             && PvpTargetStore.OpponentFor(raider, PvpTargetStore.DefaultTile) == second,

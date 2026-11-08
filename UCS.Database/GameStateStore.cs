@@ -50,6 +50,19 @@ internal static class GameStateStore
             if (_initialized) return;
             // Refuse to accept users with an unavailable authoritative database.
             Mongo.Database.RunCommand<BsonDocument>(new BsonDocument("ping", 1));
+            // Claim the runtime atomically before creating any gameplay indexes
+            // or counters. The same marker is used by distributed startup, so two
+            // different runtimes cannot both claim a previously empty database.
+            var runtimeMetadata = Mongo.Database.GetCollection<BsonDocument>("distributed_metadata");
+            try
+            {
+                runtimeMetadata.UpdateOne(new BsonDocument("_id", "runtime"),
+                    Builders<BsonDocument>.Update.SetOnInsert("Kind", "HBS.Legacy.v1"),
+                    new UpdateOptions { IsUpsert = true });
+            }
+            catch (MongoWriteException error) when (error.WriteError.Category == ServerErrorCategory.DuplicateKey) { }
+            if (runtimeMetadata.Find(new BsonDocument("_id", "runtime")).First()["Kind"].AsString != "HBS.Legacy.v1")
+                throw new InvalidOperationException("This database belongs to the distributed runtime; the legacy HBS server cannot write it.");
             Players.Indexes.CreateOne(new CreateIndexModel<BsonDocument>(
                 Builders<BsonDocument>.IndexKeys.Ascending("PlayerId"),
                 new CreateIndexOptions<BsonDocument>

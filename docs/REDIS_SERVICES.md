@@ -1,5 +1,9 @@
 # Redis services
 
+The separate opt-in distributed runtime is documented in [services/README.md](../services/README.md).
+This page describes the legacy server ranking extraction and its read-only transport.
+The two runtimes use distinct databases and Redis namespaces.
+
 This branch implements the first extraction: a standalone ranking worker and a
 bounded Redis Streams read-service transport. MongoDB remains authoritative.
 It does **not** enable multiple gameplay writers against one game database.
