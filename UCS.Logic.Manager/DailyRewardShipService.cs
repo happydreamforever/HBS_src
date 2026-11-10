@@ -292,51 +292,39 @@ internal static class DailyRewardShipService
 		int rankNumber = RankIndexFor(count);             // zero-based rank number
 		var rng = new CoopClientLogicRandom(rankNumber * 31 + cap);
 		int family = rng.Rand(4) + 1;                     // artifact family 1..4
-
 		bool hasArtifacts = HasAnyStatusArtifacts(avatar);
 
-		// ranks.csv column order is the native slot order (Diamond, Gold,
-		// Wood, Stone, Iron, CommonPiece, RarePiece, Intel, Ticket). Resource
-		// slots enter the hand verbatim when unlocked; the two piece columns
-		// expand into one candidate card per piece through the rank/family.
-		AddSlot(cards, 3000001, rank[2], SlotUnlocked(avatar, ResourceSlotKind.Diamond));
-		AddSlot(cards, 3000002, rank[3], SlotUnlocked(avatar, ResourceSlotKind.Gold));
-		AddSlot(cards, 3000003, rank[4], SlotUnlocked(avatar, ResourceSlotKind.Wood));
-		AddSlot(cards, 3000004, rank[5], SlotUnlocked(avatar, ResourceSlotKind.Stone));
-		AddSlot(cards, 3000005, rank[6], SlotUnlocked(avatar, ResourceSlotKind.Iron));
-
-		bool sculptorUnlocked = HasSculptor(avatar);
-		if (hasArtifacts || sculptorUnlocked)
-		{
-			// CommonPiece/RarePiece: artifact-piece candidates — offered as a
-			// single converted card of `family` fragments/shards when the
-			// player has status artifacts; filtered otherwise (the reported
-			// "no status artifacts" mismatch).
-		}
-		int pieceAmount = rank[6 + 1];                    // CommonPiece
-		int rareAmount = rank[7];                         // RarePiece
-		if ((hasArtifacts || sculptorUnlocked) && pieceAmount > 0)
-		{
-			cards.Add(new RewardCard { ResourceGlobalId = PieceFamilyBase[family - 1], Amount = pieceAmount });
-		}
-		if ((hasArtifacts || sculptorUnlocked) && rareAmount > 0)
-		{
-			cards.Add(new RewardCard { ResourceGlobalId = PieceFamilyBase[family - 1] + 1, Amount = rareAmount });
-		}
+		// Candidate deck in ranks.csv column order. Piece columns expand into
+		// ONE candidate card of the drawn artifact family, and only when the
+		// player has status artifacts (the reported no-artifact mismatch: the
+		// piece cards were offered to players who have none).
+		var deck = new List<RewardCard>();
+		if (rank[1] > 0)
+			deck.Add(new RewardCard { ResourceGlobalId = 3000000, Amount = rank[1] });   // Diamond
+		if (rank[2] > 0)
+			deck.Add(new RewardCard { ResourceGlobalId = 3000001, Amount = rank[2] });   // Gold
+		if (rank[3] > 0)
+			deck.Add(new RewardCard { ResourceGlobalId = 3000002, Amount = rank[3] });   // Wood
+		if (rank[4] > 0)
+			deck.Add(new RewardCard { ResourceGlobalId = 3000003, Amount = rank[4] });   // Stone
+		if (rank[5] > 0)
+			deck.Add(new RewardCard { ResourceGlobalId = 3000004, Amount = rank[5] });   // Iron
+		if (hasArtifacts && rank[6] > 0)
+			deck.Add(new RewardCard { ResourceGlobalId = PieceFamilyBase[family - 1], Amount = rank[6] });          // CommonPiece -> family fragments
+		if (hasArtifacts && rank[7] > 0)
+			deck.Add(new RewardCard { ResourceGlobalId = PieceFamilyBase[family - 1] + 1, Amount = rank[7] });      // RarePiece -> family shards
 		if (rank[8] > 0)
-		{
-			cards.Add(new RewardCard { ResourceGlobalId = 3000023, Amount = rank[8] });   // Ticket
-		}
+			deck.Add(new RewardCard { ResourceGlobalId = 3000023, Amount = rank[8] });   // Intel (credited via the alliance path)
 		if (rank[9] > 0)
-		{
-			cards.Add(new RewardCard { ResourceGlobalId = 3000023, Amount = rank[9] });   // Intel column rides the ticket slot
-		}
+			deck.Add(new RewardCard { ResourceGlobalId = 3000023, Amount = rank[9] });   // Ticket
 
-		// Deal without replacement down to MaxCards (native cap: hand == 3).
-		while (cards.Count > MaxCards)
+		// Deal without replacement down to MaxCards (native cap: hand == 3),
+		// continuing the same RNG after the family draw.
+		while (cards.Count < MaxCards && deck.Count > 0)
 		{
-			int drop = rng.Rand(cards.Count);
-			cards.RemoveAt(drop);
+			int pick = rng.Rand(deck.Count);
+			cards.Add(deck[pick]);
+			deck.RemoveAt(pick);
 		}
 		return cards;
 	}
