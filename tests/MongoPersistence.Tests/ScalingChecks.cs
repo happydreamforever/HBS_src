@@ -46,6 +46,7 @@ internal static class ScalingChecks
         largeAvatar["payload"] = new string('a', 5 * 1024 * 1024);
         string largeHome = new JObject { ["payload"] = new string('h', 5 * 1024 * 1024) }.ToString();
         GameStateStore.WritePlayer(id, largeAvatar.ToString(), largeHome);
+        check(GameStateStore.HasValidPlayer(id), "Login validation verifies chunked player components");
         var chunks = Mongo.Database.GetCollection<BsonDocument>("GameStateChunks");
         var avatarKey = new BsonDocument("Key", $"Saves/pp/{id}.json");
         var homeKey = new BsonDocument("Key", $"Saves/level/{id}.json");

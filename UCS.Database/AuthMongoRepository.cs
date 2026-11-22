@@ -26,11 +26,12 @@ internal sealed class AuthMongoRepository
 
     public sealed class User
     {
-        public User(long id, string username, string passToken)
+        public User(long id, string username, string passToken, bool provisioningPending)
         {
             Id = id;
             Username = username;
             PassToken = passToken;
+            ProvisioningPending = provisioningPending;
         }
 
         public long Id { get; }
@@ -38,6 +39,8 @@ internal sealed class AuthMongoRepository
         public string Username { get; }
 
         public string PassToken { get; }
+
+        public bool ProvisioningPending { get; }
     }
 
     public sealed class ActivityLogEntry
@@ -126,7 +129,7 @@ internal sealed class AuthMongoRepository
                 { "CreatedAt", DateTime.UtcNow }, { "LastLoginAt", BsonNull.Value },
                 { "PlayerProvisioningPending", true }
             });
-            user = new User(id, username, token);
+            user = new User(id, username, token, true);
             return RegisterResult.Ok;
         }
         catch (MongoWriteException ex) when (ex.WriteError.Category == ServerErrorCategory.DuplicateKey)
@@ -155,7 +158,9 @@ internal sealed class AuthMongoRepository
         if (string.IsNullOrEmpty(token)) throw new InvalidDataException("Mongo credentials have no game token.");
         _users.UpdateOne(Builders<BsonDocument>.Filter.Eq("_id", doc["_id"]),
             Builders<BsonDocument>.Update.Set("LastLoginAt", DateTime.UtcNow));
-        return new User(id, doc.GetValue("Username", username).AsString, token);
+        bool pending = doc.TryGetValue("PlayerProvisioningPending", out var flag)
+            && flag.IsBoolean && flag.AsBoolean;
+        return new User(id, doc.GetValue("Username", username).AsString, token, pending);
     }
 
     public bool VerifyToken(long playerId, string passToken)

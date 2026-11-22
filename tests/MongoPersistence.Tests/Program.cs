@@ -132,6 +132,7 @@ internal static class Program
 
     private static async Task WriteScenario()
     {
+        HttpLoginAndExpiry();
         Check(GameStateStore.NextId("player") >= 100000,
             "A fresh Mongo database allocates game accounts above the reserved system-shell range");
         ScalingChecks.Run(Check);
@@ -149,6 +150,28 @@ internal static class Program
         meta["lastAllocatedId"] = Math.Max(maximumAllocated, sparseOpponent);
         GameStateStore.WriteAllText(MetaKey, meta.ToString(Formatting.None));
         Console.WriteLine("PASS production BSON state, paired saves, concurrent allocation, auth, outposts, alliance and replay writes");
+    }
+
+    private static void HttpLoginAndExpiry()
+    {
+        PendingLoginCache.Record("fixture-expired-ip", 10001, "fixture-token");
+        PendingLoginCache.PruneExpired(DateTime.UtcNow.AddMinutes(3));
+        Check(!PendingLoginCache.TryConsume("fixture-expired-ip", out _, out _),
+            "Expired pending logins are removed without a game connection");
+
+        ConfigurationManager.AppSettings["WebApiAuthRequestsPerMinute"] = "2";
+        try
+        {
+            var service = new AuthService(null);
+            for (int i = 0; i < 30; i++)
+            {
+                int status;
+                if ((i & 1) == 0) service.HandleLogin("{}", "fixture-shared-ip", out status);
+                else service.HandleRegister("{}", "fixture-shared-ip", out status);
+                Check(status == 400, "Login and registration remain available for repeated requests from the same IP");
+            }
+        }
+        finally { ConfigurationManager.AppSettings.Remove("WebApiAuthRequestsPerMinute"); }
     }
 
     private static void GenericStateRoundTrips()
@@ -260,15 +283,22 @@ internal static class Program
     {
         Mongo.Players.InsertOne(new BsonDocument { ["_id"] = 11601L, ["PlayerId"] = 11601L, ["Avatar"] = BsonDocument.Parse(Avatar(11601, 1).ToString()) });
         Throws<InvalidDataException>(() => GameStateStore.TryReadPlayer(11601, out _, out _), "Existing incomplete pair is rejected");
+        Throws<InvalidDataException>(() => GameStateStore.HasValidPlayer(11601), "Login validation rejects an incomplete pair");
         Throws<InvalidDataException>(() => new HomeBaseManager(11601, "synthetic"), "Home constructor does not replace an incomplete Mongo player with a default");
         GameStateStore.EnsurePlayer(11601, Avatar(11601, 2).ToString(), Home(2).ToString());
         Check(!Mongo.Players.Find(new BsonDocument("PlayerId", 11601L)).First().Contains("Home"), "Ensure does not overwrite corrupt existing data");
         Mongo.Players.DeleteOne(new BsonDocument("PlayerId", 11601L));
         Mongo.Players.InsertOne(new BsonDocument { ["_id"] = 11602L, ["PlayerId"] = 11602L, ["AvatarJson"] = "{broken", ["HomeJson"] = Home(1).ToString() });
         Throws<InvalidDataException>(() => GameStateStore.TryReadPlayer(11602, out _, out _), "Malformed legacy component JSON is rejected");
+        Throws<InvalidDataException>(() => GameStateStore.HasValidPlayer(11602), "Login validation rejects malformed legacy components");
         Mongo.Players.DeleteOne(new BsonDocument("PlayerId", 11602L));
+        Mongo.Players.InsertOne(new BsonDocument { ["_id"] = 11604L, ["PlayerId"] = 11604L,
+            ["Avatar"] = BsonDocument.Parse(Avatar(99999, 1).ToString()), ["Home"] = BsonDocument.Parse(Home(1).ToString()) });
+        Throws<InvalidDataException>(() => GameStateStore.HasValidPlayer(11604), "Login validation rejects a mismatched inline player ID");
+        Mongo.Players.DeleteOne(new BsonDocument("PlayerId", 11604L));
         Mongo.Players.InsertOne(new BsonDocument { ["_id"] = 11603L, ["PlayerId"] = 11603L, ["AvatarJson"] = Avatar(11603, 7).ToString(), ["GameObjects"] = Home(7).ToString() });
         var pair = ReadPair(11603);
+        Check(GameStateStore.HasValidPlayer(11603), "Login validation accepts valid legacy JSON components");
         Check(pair.Avatar.Value<int>("revision") == 7 && pair.Home.Value<int>("revision") == 7, "Existing Mongo JSON-string components remain readable");
         Check(GameStateStore.GetPlayerIds().Contains(11603L), "Player enumeration comes from Mongo records");
         Check(GameStateStore.GetFiles("Saves/pp").Contains("Saves/pp/11603.json"), "Legacy virtual save listing comes from Mongo records");
@@ -355,8 +385,11 @@ internal static class Program
         long webId = response.Value<long>("playerId");
         var pair = ReadPair(webId);
         Check(pair.Avatar.Value<string>("PlayerName") == "Web_First" && pair.Home["buildings"] is JArray, "First HTTP registration seeds complete avatar/home JSON in Mongo");
+        long loginCommandsBefore = MongoMetrics.Snapshot()["commands_started"];
         service.HandleLogin("{\"username\":\"web_first\",\"password\":\"integration-password-27\"}", "integration-login", out status);
         Check(status == 200, "HTTP login reuses Mongo state");
+        Check(MongoMetrics.Snapshot()["commands_started"] - loginCommandsBefore == 3,
+            "An established login uses one credential read, one last-login write and one player-pair read");
         Check(!auth.CanProvisionPlayer(webId), "Completed HTTP registration clears its initial provisioning marker");
         service.HandleLogin("{\"username\":\"Imported_User\",\"password\":\"integration-password-27\"}", "import-awaiting-data", out status);
         Check(status == 503 && !GameStateStore.TryReadPlayer(importedId, out _, out _)

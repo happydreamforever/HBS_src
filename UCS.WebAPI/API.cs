@@ -7,6 +7,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UCS.Core;
@@ -187,10 +188,9 @@ internal class API
 						// Stop must cancel the accept on Core 3.1/Linux; a synchronous
 						// native accept can keep Socket.Close blocked during shutdown.
 						TcpClient client = Listener.AcceptTcpClientAsync().GetAwaiter().GetResult();
-						ThreadPool.QueueUserWorkItem(delegate(object c)
-						{
-							HandleClient((TcpClient)c);
-						}, client);
+						// A partial/slow HTTP request must not occupy a worker while
+						// waiting for the rest of its headers or body.
+						_ = Task.Run(() => HandleClientAsync(client));
 					}
 					catch (SocketException)
 					{
@@ -213,14 +213,19 @@ internal class API
 		}).Start();
 	}
 
-	private static void HandleClient(TcpClient client)
+	private static async Task HandleClientAsync(TcpClient client)
 	{
 		using (client)
 		{
 			try
 			{
+				client.SendTimeout = 15000;
 				using NetworkStream stream = client.GetStream();
-				HttpRequest request = ReadRequest(stream);
+				HttpRequest request;
+				using (CancellationTokenSource readDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(15)))
+				{
+					request = await ReadRequestAsync(stream, readDeadline.Token).ConfigureAwait(false);
+				}
 				if (request == null)
 				{
 					return;
@@ -485,24 +490,25 @@ internal class API
 		return result.ToString(Formatting.None);
 	}
 
-	private static HttpRequest ReadRequest(NetworkStream stream)
+	private static async Task<HttpRequest> ReadRequestAsync(NetworkStream stream, CancellationToken cancellationToken)
 	{
+		const int maxRequestBytes = 1024 * 1024;
 		byte[] buffer = new byte[8192];
 		using MemoryStream ms = new MemoryStream();
 		int headerEnd = -1;
 		int contentLength = 0;
 
-		while (ms.Length < 1024 * 1024)
+		while (ms.Length < maxRequestBytes)
 		{
-			int read = stream.Read(buffer, 0, buffer.Length);
+			int read = await stream.ReadAsync(buffer, 0, Math.Min(buffer.Length, maxRequestBytes - (int)ms.Length), cancellationToken).ConfigureAwait(false);
 			if (read <= 0)
 			{
 				return null;
 			}
 			ms.Write(buffer, 0, read);
 
-			byte[] data = ms.ToArray();
-			headerEnd = FindHeaderEnd(data);
+			byte[] data = ms.GetBuffer();
+			headerEnd = FindHeaderEnd(data, (int)ms.Length);
 			if (headerEnd < 0)
 			{
 				continue;
@@ -510,13 +516,17 @@ internal class API
 
 			string headerText = Encoding.ASCII.GetString(data, 0, headerEnd);
 			contentLength = ParseContentLength(headerText);
-			if (data.Length >= headerEnd + 4 + contentLength)
+			if (contentLength > maxRequestBytes - headerEnd - 4)
+			{
+				return null;
+			}
+			if (ms.Length >= headerEnd + 4 + contentLength)
 			{
 				break;
 			}
 		}
 
-		if (headerEnd < 0)
+		if (headerEnd < 0 || ms.Length < headerEnd + 4 + contentLength)
 		{
 			return null;
 		}
@@ -542,9 +552,9 @@ internal class API
 		};
 	}
 
-	private static int FindHeaderEnd(byte[] data)
+	private static int FindHeaderEnd(byte[] data, int length)
 	{
-		for (int i = 0; i <= data.Length - 4; i++)
+		for (int i = 0; i <= length - 4; i++)
 		{
 			if (data[i] == '\r' && data[i + 1] == '\n' && data[i + 2] == '\r' && data[i + 3] == '\n')
 			{

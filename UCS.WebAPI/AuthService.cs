@@ -15,11 +15,13 @@ namespace UCS.WebAPI;
 internal sealed class AuthService
 {
     private readonly AuthRepository _repo;
-    private readonly RateLimiter _limiter = new(maxRequests: 10, window: TimeSpan.FromMinutes(1));
     private static readonly Regex UsernameRegex = new(@"^[A-Za-z0-9_.-]{3,32}$", RegexOptions.Compiled);
 
     // Retain the constructor used by existing callers; Mongo owns persistence.
-    public AuthService(string connectionString) { _repo = new AuthRepository(connectionString); }
+    public AuthService(string connectionString)
+    {
+        _repo = new AuthRepository(connectionString);
+    }
     public void HandleRegister(HttpListenerContext ctx) => Handle(ctx, true);
     public void HandleLogin(HttpListenerContext ctx) => Handle(ctx, false);
     public JObject HandleRegister(string body, string clientKey, out int statusCode) => Handle(body, clientKey, true, out statusCode);
@@ -47,8 +49,6 @@ internal sealed class AuthService
 
     private JObject Handle(string body, string clientKey, bool register, out int statusCode)
     {
-        if (!_limiter.Allow(string.IsNullOrEmpty(clientKey) ? "unknown" : clientKey))
-        { statusCode = 429; return new JObject { ["error"] = "rate_limited" }; }
         string username, password;
         try
         {
@@ -83,7 +83,7 @@ internal sealed class AuthService
         { statusCode = 409; return new JObject { ["error"] = "username_taken" }; }
         if (result != AuthRepository.RegisterResult.Ok || user == null)
         { statusCode = 503; return new JObject { ["error"] = "server_error" }; }
-        EnsurePlayerSave(user.Id, user.PassToken, user.Username);
+        EnsurePlayerSave(user.Id, user.PassToken, user.Username, user.ProvisioningPending);
         PendingLoginCache.Record(clientIp ?? "", user.Id, user.PassToken);
         Logger.Write($"auth: registered user '{user.Username}' as PlayerID {user.Id} (paired IP {clientIp})");
         statusCode = 200;
@@ -95,7 +95,7 @@ internal sealed class AuthService
         var user = _repo.Login(username, password);
         if (user == null)
         { statusCode = 401; return new JObject { ["error"] = "invalid_credentials" }; }
-        EnsurePlayerSave(user.Id, user.PassToken, user.Username);
+        EnsurePlayerSave(user.Id, user.PassToken, user.Username, user.ProvisioningPending);
         PendingLoginCache.Record(clientIp ?? "", user.Id, user.PassToken);
         Logger.Write($"auth: login user '{user.Username}' PlayerID {user.Id} (paired IP {clientIp})");
         statusCode = 200;
@@ -105,11 +105,11 @@ internal sealed class AuthService
     private static JObject Response(AuthRepository.User user) => new JObject
     { ["playerId"] = user.Id, ["passToken"] = user.PassToken, ["username"] = user.Username };
 
-    private void EnsurePlayerSave(long playerId, string passToken, string username)
+    private void EnsurePlayerSave(long playerId, string passToken, string username, bool provisioningPending)
     {
         // False means no document; a corrupt/incomplete existing pair must throw
         // rather than resetting a player's state to a starting home.
-        if (!GameStateStore.TryReadPlayer(playerId, out _, out _))
+        if (!GameStateStore.HasValidPlayer(playerId))
         {
             // An imported account may be awaiting its real game-data import.
             // Only a newly registered account's explicit pending flag permits
@@ -130,7 +130,8 @@ internal sealed class AuthService
         }
         // A failed initial write keeps the pending flag set. Clear it only after
         // reading a valid pair, so a later missing save can never be reset on login.
-        _repo.CompletePlayerProvisioning(playerId);
+        if (provisioningPending)
+            _repo.CompletePlayerProvisioning(playerId);
     }
 
     private static void Write(HttpListenerContext ctx, int status, JObject body)

@@ -4,6 +4,7 @@
 > by MongoDB-authoritative persistence. Current build/runtime instructions are in
 > [BUILD_NETCORE31.md](docs/BUILD_NETCORE31.md) and
 > [MONGODB_PERSISTENCE.md](docs/MONGODB_PERSISTENCE.md).
+> The current HTTP login and registration endpoints have no application rate limit.
 
 End-to-end guide for the HTTP login system grafted on top of the original
 Boom Beach private-server codebase. Covers what was added, how it works,
@@ -89,9 +90,8 @@ references. Zero `UseReconstruction*` flags.
 | `UCS.Database/Schema.sql` | DDL for `ubsdb.users` (id, username, password_hash, pass_token, created_at, last_login_at). AUTO_INCREMENT starts at 100000 so it doesn't collide with legacy `Saves/pp/*.json` ids. |
 | `UCS.Database/AuthRepository.cs` | Register / Login / VerifyToken over raw `MySqlCommand`. Uses the bundled **MySql.Data.dll** provider. |
 | `UCS.Helpers/PasswordHasher.cs` | PBKDF2-HMACSHA256, 100k iterations, 16-byte salt, 32-byte hash. Stored as `PBKDF2-SHA256$iters$salt$hash`. |
-| `UCS.Helpers/RateLimiter.cs` | Per-key sliding-window limiter (10 req / 60 s). Keys are remote IPs. |
 | `UCS.Helpers/PendingLoginCache.cs` | `ConcurrentDictionary<ip, (playerId, token, expiresAt)>` with 120 s TTL. `Record(ip,...)` on HTTP login success; `TryConsume(ip,...)` from the game TCP auth path. |
-| `UCS.WebAPI/AuthService.cs` | Handles `POST /api/register` and `POST /api/login`. Validates the JSON body, rate-limits, calls `AuthRepository`, calls `PendingLoginCache.Record()` on success, and creates `Saves/pp/{id}.json` from the `Gamefiles/starting_pp.json` template at registration time. |
+| `UCS.WebAPI/AuthService.cs` | Handles `POST /api/register` and `POST /api/login`. Validates the JSON body, calls `AuthRepository`, calls `PendingLoginCache.Record()` on success, and provisions starting player state at registration time. |
 | `Config/server.properties` | Runtime config shipped in the repo. Includes the new `MysqlConnectionString` key and `APIPort=88`. |
 
 ### Modified files

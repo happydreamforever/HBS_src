@@ -100,6 +100,27 @@ def auth_request(api, route, body, expected_status):
         return json.loads(response.read())
 
 
+def fragmented_and_oversized_http(port):
+    body = b'{"username":"!","password":"123456"}'
+    header = (b'POST /api/login HTTP/1.1\r\nHost: localhost\r\nContent-Length: '
+              + str(len(body)).encode() + b'\r\n\r\n')
+    with socket.create_connection(('127.0.0.1', port), timeout=4) as client:
+        for part in (header[:10], header[10:-3], header[-3:] + body[:4], body[4:]):
+            client.sendall(part)
+            time.sleep(.01)
+        response = bytearray()
+        while True:
+            chunk = client.recv(4096)
+            if not chunk:
+                break
+            response.extend(chunk)
+        assert response.startswith(b'HTTP/1.1 400 '), 'fragmented HTTP request was not parsed'
+        assert json.loads(response.split(b'\r\n\r\n', 1)[1]).get('error') == 'invalid_username'
+    with socket.create_connection(('127.0.0.1', port), timeout=4) as client:
+        client.sendall(b'POST /api/login HTTP/1.1\r\nHost: localhost\r\nContent-Length: 1048576\r\n\r\n')
+        assert client.recv(1) == b'', 'oversized HTTP request was not closed'
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--dotnet', default='dotnet')
@@ -224,6 +245,13 @@ def main():
                         ('register', {'username': 'smoke_user', 'password': 'x'}, 'invalid_password'),
                     ):
                         assert auth_request(api, route, body, 400).get('error') == expected
+                    # The HTTP server must process both routes beyond the former
+                    # combined 10-per-IP limit, then still accept valid auth.
+                    for index in range(20):
+                        route = 'login' if index % 2 == 0 else 'register'
+                        body = {'username': '!', 'password': '123456'}
+                        assert auth_request(api, route, body, 400).get('error') == 'invalid_username'
+                    fragmented_and_oversized_http(ports['api'])
                     assert mongo.player_counts() == {'Players': 0, 'Users': 0}, 'invalid requests created an account'
                     credentials = {'username': 'smk_' + uuid.uuid4().hex[:8], 'password': uuid.uuid4().hex}
                     registered = auth_request(api, 'register', credentials, 200)
@@ -255,6 +283,8 @@ def main():
                         assert probe.connect_ex(('127.0.0.1', ports['api'])) != 0, 'WebAPI was enabled unexpectedly'
                 result = {'startup': True, 'handshake_10100_20100': True,
                           'auth_input_validation': not args.no_web_api, 'notifier_listeners': True,
+                          'repeated_same_ip_auth': not args.no_web_api,
+                          'fragmented_and_oversized_http': not args.no_web_api,
                           'temporary_state_only': True, 'tls': bool(args.tls_pfx),
                           'additional_tls_handshake': bool(args.tls_pfx), 'raw_listener_preserved': True,
                           'database': database, 'mongo_process_owned': mongo_process is not None,

@@ -252,6 +252,37 @@ internal static class GameStateStore
         throw new IOException("Player changed repeatedly while reading " + id);
     }
 
+    // Authentication only needs to validate that the pair exists; it does not
+    // consume either JSON string. Ask Mongo for the inline BSON component types
+    // and player ID instead of transferring and parsing the entire island.
+    // Legacy strings and chunk references still use the full integrity checks.
+    public static bool HasValidPlayer(long id)
+    {
+        Initialize();
+        if (id <= 0) throw new ArgumentOutOfRangeException(nameof(id));
+        var projection = new BsonDocument
+        {
+            { "_id", 0 },
+            { "avatarType", new BsonDocument("$type", "$Avatar") },
+            { "homeType", new BsonDocument("$type", "$Home") },
+            { "avatarBlobType", new BsonDocument("$type", "$Avatar." + BlobMarker) },
+            { "homeBlobType", new BsonDocument("$type", "$Home." + BlobMarker) },
+            { "avatarId", "$Avatar.PlayerID" }
+        };
+        BsonDocument document = Players.Aggregate().Match(PlayerFilter(id))
+            .Project<BsonDocument>(projection).FirstOrDefault();
+        if (document == null) return false;
+        if (document.GetValue("avatarType", "").AsString == "object"
+            && document.GetValue("homeType", "").AsString == "object"
+            && document.GetValue("avatarBlobType", "").AsString == "missing"
+            && document.GetValue("homeBlobType", "").AsString == "missing"
+            && document.TryGetValue("avatarId", out BsonValue savedId)
+            && (savedId.IsInt32 || savedId.IsInt64) && savedId.ToInt64() == id)
+            return true;
+
+        return TryReadPlayer(id, out _, out _);
+    }
+
     public static void WritePlayer(long id, string avatarJson, string homeJson)
     {
         Initialize();
