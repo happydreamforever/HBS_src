@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <AssemblyName>HBS</AssemblyName>
     <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
@@ -14,6 +14,17 @@
          ignored by Git. Keep every nested build/test tree out of this SDK
          project's implicit Compile, None, and assembly candidate globs. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);tests/**;**/bin/**;**/obj/**</DefaultItemExcludes>
+    <!-- ASP.NET Core 3.1 server (Microsoft.AspNetCore.App shared framework, so
+         the target stays netcoreapp3.1 / SDK 3.1.x). The Web SDK would also
+         publish every *.json/*.config in the tree as Content (Gamefiles and
+         Config already have explicit None rules below) and write an IIS
+         web.config; this server is a console host, not an IIS site. -->
+    <EnableDefaultContentItems>false</EnableDefaultContentItems>
+    <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
+    <!-- The Web SDK turns on server GC by default. The game server has always run
+         with workstation GC; changing that is a memory/latency decision, not a
+         side effect of the hosting move. -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
   </PropertyGroup>
 
   <ItemGroup>
@@ -23,14 +34,6 @@
     </Reference>
     <Reference Include="EPPlus" Condition="'$(TargetFramework)' == 'net48'">
       <HintPath>EPPlus.dll</HintPath>
-      <Private>true</Private>
-    </Reference>
-    <Reference Include="EntityFramework">
-      <HintPath>EntityFramework.dll</HintPath>
-      <Private>true</Private>
-    </Reference>
-    <Reference Include="MySql.Data">
-      <HintPath>MySql.Data.dll</HintPath>
       <Private>true</Private>
     </Reference>
   </ItemGroup>

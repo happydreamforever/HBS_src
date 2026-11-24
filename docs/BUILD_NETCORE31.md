@@ -1,13 +1,16 @@
 # Build the default .NET Core 3.1 server
 
-`HBS.csproj` targets **netcoreapp3.1** by default. The assembly name is `HBS`, so
-normal builds produce `bin/Release/netcoreapp3.1/HBS.dll`. The default application
-is not the old `net48/HBS.exe` and is not retargeted to .NET 8 by using a newer
-build SDK.
+`HBS.csproj` targets **netcoreapp3.1** by default as an **ASP.NET Core 3.1**
+application (`Microsoft.NET.Sdk.Web`, `Microsoft.AspNetCore.App` shared
+framework). The assembly name is `HBS`, so normal builds produce
+`bin/Release/netcoreapp3.1/HBS.dll`. The default application is not the old
+`net48/HBS.exe` and is not retargeted to .NET 8 by using a newer build SDK.
 
 ## Toolchain and compiler
 
-Use the .NET Core SDK **3.1.426** to verify the original toolchain. The existing
+Use the .NET Core SDK **3.1.200** (or a later 3.1.x such as **3.1.426**) to verify
+the original toolchain. The ASP.NET Core 3.1 targeting pack ships inside those
+SDKs, so building needs no extra download. The existing
 Linux x64 SDK archive in this workspace is:
 
 ```text
@@ -57,17 +60,68 @@ including runtime/dependency JSON, DLLs, native dependency folders, `Config/` an
 seeds a missing `Config/server.properties` and preserves an existing runtime
 copy.
 
-The framework-dependent assembly requests `Microsoft.NETCore.App` 3.1.0 and uses
-an installed 3.1 patch runtime, such as 3.1.32. The custom HTTP API does not
-require the ASP.NET Core runtime. The Core target includes the compatibility
-`System.Security.Permissions` package and EPPlus's .NET Standard implementation
-for the existing legacy dependencies.
+The framework-dependent assembly requests `Microsoft.AspNetCore.App` 3.1.0 (which
+brings `Microsoft.NETCore.App` 3.1.0) and uses an installed 3.1 patch runtime,
+such as 3.1.2 or 3.1.32. Install the **ASP.NET Core** runtime, not only the base
+.NET Core runtime: `dotnet --list-runtimes` must list `Microsoft.AspNetCore.App 3.1.x`.
+The IIS Hosting Bundle is not needed; the server is a console host. The Core
+target includes the compatibility `System.Security.Permissions` package and
+EPPlus's .NET Standard implementation for the existing legacy dependencies.
 
 The earlier portability branch verified SDK 3.1.426/runtime 3.1.32 under
 RHEL 8 / UBI 8 x64 with OpenSSL 1.1, ICU 60, zlib and Kerberos libraries. That is
 a specific native dependency environment; it is not evidence for every current
 Linux distribution or for this merge's complete gameplay behavior. Keep
 verification of the merged source separate from that historical result.
+
+## ASP.NET Core hosting
+
+`Program.Main` loads `Config/server.properties` and initializes MongoDB first, so
+an unavailable Mongo still fails startup with exit code 1 before any listener
+opens. It then runs a Generic Host built in `UCS.Hosting/HbsHost.cs`:
+
+| Hosted service | What it runs |
+| --- | --- |
+| `GameServerHostedService` | `Resources.Initialize`/`Shutdown`: the raw game gateway (`ServerPort`, 9339), the optional additional TLS listener (`BOOM_GAME_TLS_*`), and the READY (9877) and admin-chat (9878) notifiers. These keep their own sockets; ports, framing and TLS contract are unchanged. |
+| `OptionalWebHostService` "WebAPI" | Kestrel + MVC controllers in `UCS.WebAPI` on `APIHost`:`APIPort` when `UseWebAPI=true`. |
+| `OptionalWebHostService` "Patch server" | Kestrel static files plus a directory listing of the working directory on `PatchPort` (default 89, optional key) when `useCustomPatch=true`. |
+
+Services start in that order and stop in reverse: the game server is initialized
+before an HTTP port answers and is torn down after HTTP has stopped. Each HTTP
+surface is its own Kestrel host so that a port conflict (or a privileged port 89
+for a non-root user) is logged and the game gateway keeps running, as it did with
+the hand-written listeners. `SIGINT`/`SIGTERM` request a graceful stop within a
+20 second budget, then the existing Mongo-backed player cleanup runs.
+
+WebAPI routes (JSON bodies and error shapes are unchanged):
+
+| Route | Controller |
+| --- | --- |
+| `POST /api/register`, `POST /api/login` | `AuthController` |
+| `GET /api/players`, any method on `/api/player/{id}` | `PlayersController` |
+| `GET /api/alliances[/{id}]` | `AlliancesController` |
+| `GET /api/sabotage?player=` | `SabotageController` |
+| any other `/api/<name>[/...]` | `StatisticsController` (statistics JSON) |
+| everything else | statistics HTML page (`WebAPI/HTML/Statistics.html`) |
+
+The HTTP client address recorded by login is always the plain IPv4 text the game
+gateway later sees (`PendingLoginCache` pairs them), and `OPTIONS` answers `204`
+with the open CORS headers on every path.
+
+Two settings are pinned in `HBS.csproj` because the Web SDK changes their defaults:
+`ServerGarbageCollection=false` (the game server has always used workstation GC)
+and `EnableDefaultContentItems=false` (the tree's `*.json` assets keep their
+explicit `None` publish rules). The SDK 3.1.200 incremental build does not
+notice a change to the GC property: delete `obj/**/HBS.genruntimeconfig.cache`
+and `bin/**/HBS.runtimeconfig*.json` after editing it.
+
+Test projects that compile `UCS*/**/*.cs` themselves
+(`ConnectionTls.Tests`, `MongoPersistence.Tests`, `ResourceShipIds.Tests`) and the
+.NET 8 hosts that load the built `HBS.dll` (`ChanceToGet`, `CoopSpectate`,
+`HammermanPacket`, `LayoutCommands`) carry
+`<FrameworkReference Include="Microsoft.AspNetCore.App" />`: the production code
+hosts Kestrel/MVC, and MongoDB.Driver's `Microsoft.Extensions.Logging.Abstractions`
+now comes from that shared framework instead of an app-local copy.
 
 ## Database and update policy
 
@@ -172,3 +226,26 @@ or VS2019 editor behavior. Windows gameplay and the chosen deployment's native
 dependencies still need their own verification.
 RPM packaging paths and dependencies were updated, but an RPM was not built or
 installed in this validation environment.
+
+## ASP.NET Core hosting validation
+
+The move to the Generic Host/Kestrel/MVC architecture was checked on
+**2026-11-23** with SDK **3.1.200** (runtime 3.1.2, `Microsoft.AspNetCore.App`
+3.1.2) on Linux x64 against disposable Mongo databases and alternate ports.
+Where noted, runtime 3.1.32 was used as well.
+
+| Check | Result |
+| --- | --- |
+| Release build and framework-dependent publish, SDK 3.1.200 | Passed. The publish tree matches `main` except that the `Microsoft.Extensions.*` and `System.Security.Cryptography.Pkcs` copies now come from the shared framework; the runtimeconfig requests `Microsoft.AspNetCore.App` 3.1.0 with `System.GC.Server=false`; no `web.config`. |
+| `tests/smoke_dotnet.py` on the published server: default, `--no-web-api`, and additional TLS | Passed on runtime 3.1.2; default plus additional TLS also passed on 3.1.32 |
+| 44 WebAPI requests (every route, wrong methods, bad bodies, paging, case, OPTIONS) replayed against the `main` build | Same status, body and CORS headers |
+| Lifecycle (28 checks): SIGTERM/SIGINT with a connected game client and a stalled HTTP body, busy WebAPI port, privileged patch port, Mongo down, busy game port, patch file serving and traversal attempts, 2 MiB body | Passed; HTTP bind failures are contained, game/Mongo failures still exit 1 |
+| Linux x64 framework-dependent single-file publish | Starts, serves `/api/register`, exits 0 on SIGTERM. The win-x64 bundle was published but not run. |
+| `MongoPersistence.Tests` | 725 assertions passed on runtime 3.1.32. The same suite is unstable with MongoDB 8.0 in this environment: it also failed on `main` (3.1.32 and 3.1.2) and on this branch (3.1.2) with MongoDB driver connection/selection errors. |
+| `ResourceShipIds.Tests` (net8) | Compiles every production source |
+| `ConnectionTls.Tests` | Not verified: its TLS client handshake fails in this environment on `main` as well (runtime 3.1.2). `Tls.Tests` was not run (needs PFX arguments). |
+| `ChanceToGet`, `HammermanPacket`, `LayoutCommands`, `CoopSpectate` (net8 hosts) | Build; their fixtures still fail exactly as on `main` (they expect players that now live in Mongo), so they verify nothing yet |
+
+Not covered: Windows runtime behavior, the VS2019 IDE, RPM build/install, real
+game-client sessions, and performance or memory under load (the GC mode is
+pinned to the previous workstation setting rather than measured).

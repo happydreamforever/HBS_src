@@ -48,15 +48,13 @@ internal class Resources
 		if (Interlocked.Exchange(ref _stopping, 1) != 0) return;
 		// Stop accepting ancillary traffic before draining game connections. Their
 		// existing disconnect path saves to Mongo and retains failed dirty saves.
+		// The HTTP surfaces are separate hosted services that the host has already
+		// stopped before it calls this.
 		try { ReadyNotifier?.Stop(); }
 		finally
 		{
 			try { AdminChatNotifier?.Stop(); }
-			finally
-			{
-				try { UCS.WebAPI.API.Stop(); }
-				finally { Gateway?.Dispose(); }
-			}
+			finally { Gateway?.Dispose(); }
 		}
 	}
 }

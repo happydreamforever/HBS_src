@@ -2,10 +2,12 @@ using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
+using Microsoft.Extensions.Hosting;
 using UCS.Core;
 using UCS.Core.Settings;
 using UCS.Database;
 using UCS.Helpers;
+using UCS.Hosting;
 
 namespace UCS;
 
@@ -18,9 +20,6 @@ internal class Program
 	public static Stopwatch _Stopwatch = new Stopwatch();
 
 	public static string Version = string.Empty;
-
-	private static readonly ManualResetEventSlim ShutdownRequested = new ManualResetEventSlim(false);
-	private static readonly ManualResetEventSlim ShutdownFinished = new ManualResetEventSlim(false);
 
 	internal static int Main(string[] args)
 	{
@@ -126,34 +125,13 @@ internal class Program
 		Logger.Say();
 		Logger.Say("Preparing Server...\n");
 		Logger.Write("Coop spectate build 13: retreat at 30s, then 10s of playable retreat time before live replay completion.");
-		Resources.Initialize();
-		// TLS/raw receive workers are asynchronous; keep the process alive even
-		// with no WebAPI or interactive stdin. This does not change the target.
-		ConsoleCancelEventHandler cancelled = (sender, eventArgs) =>
-		{
-			eventArgs.Cancel = true;
-			ShutdownRequested.Set();
-		};
-		EventHandler exiting = (sender, eventArgs) =>
-		{
-			ShutdownRequested.Set();
-			// ProcessExit can be raised by a command on a connection callback;
-			// do not wait forever for that callback to finish its own shutdown.
-			if (ShutdownFinished.Wait(TimeSpan.FromSeconds(20))) Environment.ExitCode = 0;
-		};
-		Console.CancelKeyPress += cancelled;
-		AppDomain.CurrentDomain.ProcessExit += exiting;
-		try { ShutdownRequested.Wait(); }
-		finally
-		{
-			try { Resources.Shutdown(); }
-			finally
-			{
-				ShutdownFinished.Set();
-				Console.CancelKeyPress -= cancelled;
-				AppDomain.CurrentDomain.ProcessExit -= exiting;
-			}
-		}
+		// The host owns the process lifetime: SIGINT/SIGTERM (Ctrl+C, systemd stop,
+		// kill -TERM) request a graceful stop, which closes the HTTP surfaces and
+		// then the game listeners and routes connected players through the Mongo
+		// cleanup. It keeps the process alive without a console or stdin, and a
+		// startup failure inside a hosted service surfaces here as an exception.
+		using IHost host = HbsHost.Build();
+		host.Run();
 	}
 
 	public static void UpdateTitle()

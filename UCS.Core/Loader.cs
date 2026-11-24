@@ -5,16 +5,11 @@ using UCS.Core.Threading;
 using UCS.Database;
 using UCS.Helpers;
 using UCS.Packets;
-using UCS.WebAPI;
 
 namespace UCS.Core;
 
 internal class Loader
 {
-	internal API API = null;
-
-	internal Patch Patch = null;
-
 	internal CommandFactory CommandFactory = null;
 
 	internal CSVManager Csv = null;
@@ -48,14 +43,6 @@ internal class Loader
 		ActivityLogManager.InitializeAsync().GetAwaiter().GetResult();
 		Csv = new CSVManager();
 		Settings = new UCS.Core.Settings.Settings();
-		if (Utils.ParseConfigBoolean("UseWebAPI"))
-		{
-			API = new API();
-		}
-		if (Utils.ParseConfigBoolean("useCustomPatch"))
-		{
-			Patch = new Patch();
-		}
 		ResourcesManager = new ResourcesManager();
 		ObjectManager = new ObjectManager();
 		Events = new EventsHandler();

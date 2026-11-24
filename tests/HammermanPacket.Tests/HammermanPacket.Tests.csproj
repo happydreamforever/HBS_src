@@ -7,6 +7,9 @@
   <ItemGroup>
     <!-- Load the built production server; no avatar or map serialization stubs. -->
     <Reference Include="HBS"><HintPath>../../bin/Release/netcoreapp3.1/HBS.dll</HintPath></Reference>
+    <!-- HBS.dll hosts Kestrel/MVC, and MongoDB.Driver's Microsoft.Extensions.Logging.Abstractions 2.0 now
+         comes from the ASP.NET shared framework instead of an app-local copy. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <Reference Include="Newtonsoft.Json"><HintPath>../../Newtonsoft.Json.dll</HintPath></Reference>
   </ItemGroup>
 </Project>

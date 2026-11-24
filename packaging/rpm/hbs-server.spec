@@ -12,7 +12,7 @@ Source1:        hbs-server.sh
 Source2:        hbs-server.service
 
 BuildRequires:  dotnet-sdk-3.1
-Requires:       dotnet-runtime-3.1
+Requires:       aspnetcore-runtime-3.1
 Requires(pre):  shadow-utils
 Requires(post): systemd
 Requires(preun): systemd
@@ -104,6 +104,8 @@ fi
 %{_unitdir}/hbs-server.service
 
 %changelog
+* Mon Nov 23 2026 HBS packaging <ops@example.com> - 1.0.0-1
+- Require the ASP.NET Core 3.1 runtime: the server now hosts its WebAPI on Kestrel.
 * Sun Nov 08 2026 HBS packaging <ops@example.com> - 1.0.0-1
 - Publish the complete .NET Core 3.1 runtime closure and require MongoDB.
 * Fri Jul 24 2026 HBS packaging <ops@example.com> - 1.0.0-1

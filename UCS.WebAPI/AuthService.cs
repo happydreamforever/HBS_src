@@ -1,8 +1,6 @@
 #nullable enable
 using System;
 using System.IO;
-using System.Net;
-using System.Text;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -12,7 +10,7 @@ using UCS.Helpers;
 
 namespace UCS.WebAPI;
 
-internal sealed class AuthService
+public sealed class AuthService
 {
     private readonly AuthRepository _repo;
     private readonly RateLimiter _limiter = new(maxRequests: 10, window: TimeSpan.FromMinutes(1));
@@ -20,30 +18,9 @@ internal sealed class AuthService
 
     // Retain the constructor used by existing callers; Mongo owns persistence.
     public AuthService(string connectionString) { _repo = new AuthRepository(connectionString); }
-    public void HandleRegister(HttpListenerContext ctx) => Handle(ctx, true);
-    public void HandleLogin(HttpListenerContext ctx) => Handle(ctx, false);
     public JObject HandleRegister(string body, string clientKey, out int statusCode) => Handle(body, clientKey, true, out statusCode);
     public JObject HandleLogin(string body, string clientKey, out int statusCode) => Handle(body, clientKey, false, out statusCode);
     public DateTime? GetLastLoginById(long playerId) => _repo.GetLastLoginById(playerId);
-
-    private void Handle(HttpListenerContext ctx, bool register)
-    {
-        string body;
-        try
-        {
-            using var reader = new StreamReader(ctx.Request.InputStream, ctx.Request.ContentEncoding ?? Encoding.UTF8);
-            body = reader.ReadToEnd();
-        }
-        catch (Exception ex)
-        {
-            Logger.WriteError("auth: read body failed: " + ex.Message);
-            Write(ctx, 400, new JObject { ["error"] = "bad_request" });
-            return;
-        }
-        string clientKey = ctx.Request.RemoteEndPoint?.Address?.ToString() ?? "unknown";
-        var response = Handle(body, clientKey, register, out int status);
-        Write(ctx, status, response);
-    }
 
     private JObject Handle(string body, string clientKey, bool register, out int statusCode)
     {
@@ -131,15 +108,5 @@ internal sealed class AuthService
         // A failed initial write keeps the pending flag set. Clear it only after
         // reading a valid pair, so a later missing save can never be reset on login.
         _repo.CompletePlayerProvisioning(playerId);
-    }
-
-    private static void Write(HttpListenerContext ctx, int status, JObject body)
-    {
-        byte[] bytes = Encoding.UTF8.GetBytes(body.ToString(Formatting.None));
-        ctx.Response.StatusCode = status;
-        ctx.Response.ContentType = "application/json; charset=utf-8";
-        ctx.Response.ContentLength64 = bytes.Length;
-        ctx.Response.OutputStream.Write(bytes, 0, bytes.Length);
-        ctx.Response.OutputStream.Close();
     }
 }

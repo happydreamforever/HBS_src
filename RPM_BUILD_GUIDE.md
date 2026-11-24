@@ -113,13 +113,9 @@ UseWebAPI=true
 
 ### Database setup
 
-**MySQL** — apply the schema:
-```bash
-mysql -u root -p < /opt/hbs-server/UCS.Database/Schema.sql
-```
-
-**MongoDB** — collections are auto-created on first access; no schema script
-is needed.
+**MongoDB** is the only database. Collections are auto-created on first access;
+no schema script is needed. Set `MongoConnectionString` and `MongoDatabaseName`
+in `Config/server.properties`.
 
 ## Run
 

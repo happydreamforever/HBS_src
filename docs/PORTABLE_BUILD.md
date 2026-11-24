@@ -14,8 +14,8 @@ dotnet publish HBS.csproj -c Release -r win-x64 --self-contained false -p:Publis
 
 Output is normally `bin/Release/netcoreapp3.1/win-x64/publish/`. The Windows
 `HBS.exe` here is a Core apphost/bundle; it is not the former .NET Framework
-executable. A matching **x64 .NET Core 3.1 runtime** must be installed on the
-target machine.
+executable. A matching **x64 ASP.NET Core 3.1 runtime** (`Microsoft.AspNetCore.App`,
+which includes the .NET Core 3.1 runtime) must be installed on the target machine.
 
 ## Windows x64 self-contained single file
 

@@ -2,8 +2,10 @@
 
 The default server target is **.NET Core 3.1 / x64**. `dotnet build HBS.csproj -c Release`
 builds `HBS.dll` under `bin/Release/netcoreapp3.1`; the production application
-requires the .NET Core 3.1 runtime. A newer SDK can build that target without
-changing its runtime requirement.
+requires the **ASP.NET Core 3.1 runtime** (`Microsoft.AspNetCore.App` 3.1, which
+includes the .NET Core 3.1 runtime; the "Hosting Bundle" is not needed because
+the server is a console host, not an IIS site). A newer SDK can build that target
+without changing its runtime requirement.
 
 ## Visual Studio 2019
 

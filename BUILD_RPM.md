@@ -21,7 +21,8 @@ their MySQL/Mono/.NET 8 setup is not the current package contract.
 
 Use an RPM build host with `rpmbuild`, `git` and the package
 `dotnet-sdk-3.1`. The spec declares `BuildRequires: dotnet-sdk-3.1` and the
-installed server requires `dotnet-runtime-3.1`. The selected package repository
+installed server requires `aspnetcore-runtime-3.1` (the ASP.NET Core 3.1
+shared framework, which pulls in `dotnet-runtime-3.1`). The selected package repository
 must provide those pinned versions and their native dependencies for the target
 distribution; this package does not bundle a runtime or configure repositories.
 
