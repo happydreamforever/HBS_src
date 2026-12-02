@@ -96,12 +96,28 @@ internal static class PvpTargetStore
 	}
 
 
-	private static readonly object Lock = new object();
-	private static JObject _store;
+	// Storage: one MongoDB document per player (collection PvpTargets) instead of
+	// the old global Saves/pvp_targets.json blob. The blob forced every placement
+	// through ONE lock, a scan of every player and a rewrite of every player's
+	// targets (O(players) per login). Now a placement locks only its own player
+	// and writes only its own small document. The legacy blob is still read, once,
+	// to migrate a player's entry the first time that player is touched.
+	private sealed class Slot
+	{
+		internal readonly object Gate = new object();
+		internal string Json;   // cached entry; null = no entry
+		internal bool Loaded;
+	}
 
-	// One shared generator: a fresh Random() per call can land in the same
-	// tick window (its seed has ~15 ms resolution on net48) and return the
-	// SAME opponent for every tile of one login's un-pin migration.
+	private static readonly System.Collections.Concurrent.ConcurrentDictionary<long, Slot> Slots =
+		new System.Collections.Concurrent.ConcurrentDictionary<long, Slot>();
+
+	private static Slot SlotOf(long playerId) => Slots.GetOrAdd(playerId, _ => new Slot());
+
+	private static readonly object LegacyLock = new object();
+	private static JObject _legacy;
+	private static bool _legacyLoaded;
+
 	private static readonly Random Rng = new Random();
 
 	private static int RandomIndex(int count)
@@ -114,37 +130,50 @@ internal static class PvpTargetStore
 
 	private static string Path => "Saves/pvp_targets.json";
 
-	private static JObject Store()
+	// Test hook: forget every in-process cache so the next call reads Mongo.
+	internal static void ResetCachesForTests()
 	{
-		if (_store != null)
-		{
-			return _store;
-		}
-		_store = GameStateStore.TryReadAllText(Path, out string json)
-			? JObject.Parse(json)
-			: new JObject { ["players"] = new JObject() };
-		return _store;
+		Slots.Clear();
+		Profiles.Clear();
+		lock (LegacyLock) { _legacy = null; _legacyLoaded = false; }
 	}
 
-	private static void Save()
+	private static string LegacyEntryJson(long playerId)
 	{
-		try
+		lock (LegacyLock)
 		{
-			GameStateStore.WriteAllText(Path, _store.ToString(Formatting.None));
-		}
-		catch
-		{
-			_store = null;
-			throw;
+			if (!_legacyLoaded)
+			{
+				_legacy = GameStateStore.TryReadAllText(Path, out string json) ? JObject.Parse(json) : null;
+				_legacyLoaded = true;
+			}
+			return (_legacy?["players"]?[playerId.ToString()] as JObject)?.ToString(Formatting.None);
 		}
 	}
 
+	// Caller holds SlotOf(playerId).Gate. Returns a private, mutable copy.
 	private static JObject Entry(long playerId)
 	{
-		JObject e = Store()["players"][playerId.ToString()] as JObject;
+		Slot slot = SlotOf(playerId);
+		if (!slot.Loaded)
+		{
+			string json = GameStateStore.ReadPvpTarget(playerId);
+			if (json == null)
+			{
+				json = LegacyEntryJson(playerId);
+				if (json != null) GameStateStore.WritePvpTarget(playerId, json); // migrate once
+			}
+			slot.Json = json;
+			slot.Loaded = true;
+		}
+		if (slot.Json == null)
+		{
+			return null;
+		}
+		JObject e = JObject.Parse(slot.Json);
 		// Single-tile era migration: fold the old top-level placement into the
 		// per-tile map the first time the entry is touched.
-		if (e != null && e["tiles"] == null)
+		if (e["tiles"] == null)
 		{
 			int tile = e.Value<int?>("tile") ?? -1;
 			long opponent = e.Value<long?>("opponent") ?? 0;
@@ -158,6 +187,26 @@ internal static class PvpTargetStore
 		return e;
 	}
 
+	// Caller holds the gate. Durable before it returns; a failure drops the cache
+	// so the next read reflects what Mongo really has.
+	private static void Save(long playerId, JObject entry)
+	{
+		Slot slot = SlotOf(playerId);
+		string json = entry.ToString(Formatting.None);
+		try
+		{
+			GameStateStore.WritePvpTarget(playerId, json);
+			slot.Json = json;
+			slot.Loaded = true;
+		}
+		catch
+		{
+			slot.Loaded = false;
+			slot.Json = null;
+			throw;
+		}
+	}
+
 	private static JObject TileEntry(long opponent, bool destroyed)
 	{
 		return new JObject
@@ -167,10 +216,9 @@ internal static class PvpTargetStore
 		};
 	}
 
-	private static JObject TileRow(long playerId, int tile)
+	private static JObject TileRow(JObject entry, int tile)
 	{
-		JObject e = Entry(playerId);
-		return e?["tiles"]?[tile.ToString()] as JObject;
+		return entry?["tiles"]?[tile.ToString()] as JObject;
 	}
 
 	// Makes sure the player has a target row, seeding the primary placement on
@@ -181,25 +229,24 @@ internal static class PvpTargetStore
 		{
 			return;
 		}
-		lock (Lock)
+		lock (SlotOf(playerId).Gate)
 		{
-			JObject players = (JObject)Store()["players"];
-			if (players[playerId.ToString()] != null)
+			JObject existing = Entry(playerId); // runs the single-tile migration for old saves
+			if (existing != null)
 			{
-				JObject existing = Entry(playerId); // runs the single-tile migration for old saves
-				if (existing?["tiles"] is JObject tiles && UnpinFixedFaces(playerId, tiles))
+				if (existing["tiles"] is JObject tiles && UnpinFixedFaces(playerId, tiles))
 				{
-					Save();
+					Save(playerId, existing);
 				}
 				return;
 			}
 			long opponent = PickOpponent(playerId);
-			players[playerId.ToString()] = new JObject
+			JObject created = new JObject
 			{
 				["tile"] = DefaultTile,
 				["tiles"] = new JObject { [DefaultTile.ToString()] = TileEntry(opponent, false) }
 			};
-			Save();
+			Save(playerId, created);
 			Logger.Write($"[PvpTarget] player {playerId}: seeded tile {DefaultTile} with opponent {opponent} " +
 				$"(the nearest attackable island; a real saved avatar).");
 		}
@@ -215,7 +262,7 @@ internal static class PvpTargetStore
 		{
 			return 0;
 		}
-		lock (Lock)
+		lock (SlotOf(playerId).Gate)
 		{
 			EnsurePlayer(playerId);
 			JObject e = Entry(playerId);
@@ -228,8 +275,8 @@ internal static class PvpTargetStore
 			// tile, so one archipelago never shows the same rival twice.
 			long opponent = PickOpponent(playerId, UsedOpponents(tiles));
 			tiles[tile.ToString()] = TileEntry(opponent, false);
-			Save();
-			Logger.Write($"[PvpTarget] player {playerId}: placed opponent {opponent} '{OpponentName(opponent)}' " +
+			Save(playerId, e);
+			Logger.Write($"[PvpTarget] player {playerId}: placed opponent {opponent} " +
 				$"on tile {tile} (region {tile >> 8}, node {tile & 255}).");
 			return opponent;
 		}
@@ -237,7 +284,7 @@ internal static class PvpTargetStore
 
 	public static int TileFor(long playerId)
 	{
-		lock (Lock)
+		lock (SlotOf(playerId).Gate)
 		{
 			return Entry(playerId)?.Value<int?>("tile") ?? -1;
 		}
@@ -245,17 +292,17 @@ internal static class PvpTargetStore
 
 	public static long OpponentFor(long playerId, int tile)
 	{
-		lock (Lock)
+		lock (SlotOf(playerId).Gate)
 		{
-			return TileRow(playerId, tile)?.Value<long?>("opponent") ?? 0;
+			return TileRow(Entry(playerId), tile)?.Value<long?>("opponent") ?? 0;
 		}
 	}
 
 	public static bool IsDestroyed(long playerId, int tile)
 	{
-		lock (Lock)
+		lock (SlotOf(playerId).Gate)
 		{
-			return TileRow(playerId, tile)?.Value<bool?>("destroyed") == true;
+			return TileRow(Entry(playerId), tile)?.Value<bool?>("destroyed") == true;
 		}
 	}
 
@@ -264,15 +311,16 @@ internal static class PvpTargetStore
 	// client's "Find new opponent" button after a relogin.
 	public static void MarkDestroyed(long playerId, int tile)
 	{
-		lock (Lock)
+		lock (SlotOf(playerId).Gate)
 		{
-			JObject row = TileRow(playerId, tile);
+			JObject e = Entry(playerId);
+			JObject row = TileRow(e, tile);
 			if (row == null)
 			{
 				return;
 			}
 			row["destroyed"] = true;
-			Save();
+			Save(playerId, e);
 			Logger.Write($"[PvpTarget] player {playerId}: base of opponent {row.Value<long?>("opponent")} on tile " +
 				$"{tile} destroyed; the tile offers Find-new-opponent from the next login on.");
 		}
@@ -282,9 +330,10 @@ internal static class PvpTargetStore
 	// destroy every placement that opponent owned (normally just one).
 	public static void MarkDestroyedWhereOpponent(long playerId, long opponentId)
 	{
-		lock (Lock)
+		lock (SlotOf(playerId).Gate)
 		{
-			JObject tiles = Entry(playerId)?["tiles"] as JObject;
+			JObject e = Entry(playerId);
+			JObject tiles = e?["tiles"] as JObject;
 			if (tiles == null)
 			{
 				return;
@@ -299,7 +348,7 @@ internal static class PvpTargetStore
 						$"{property.Name} destroyed; the tile offers Find-new-opponent from the next login on.");
 				}
 			}
-			Save();
+			Save(playerId, e);
 		}
 	}
 
@@ -309,17 +358,15 @@ internal static class PvpTargetStore
 	// a non-primary tile must not move it.
 	public static void ReplaceOpponent(long playerId, int tile, long newOpponentId)
 	{
-		lock (Lock)
+		lock (SlotOf(playerId).Gate)
 		{
-			JObject players = (JObject)Store()["players"];
 			JObject e = Entry(playerId);
 			if (e == null)
 			{
 				e = new JObject { ["tile"] = tile, ["tiles"] = new JObject() };
-				players[playerId.ToString()] = e;
 			}
 			(e["tiles"] as JObject)[tile.ToString()] = TileEntry(newOpponentId, false);
-			Save();
+			Save(playerId, e);
 			Logger.Write($"[PvpTarget] player {playerId}: tile {tile} now belongs to opponent {newOpponentId} (alive).");
 		}
 	}
@@ -350,7 +397,7 @@ internal static class PvpTargetStore
 		{
 			return -1;
 		}
-		lock (Lock)
+		lock (SlotOf(victimId).Gate)
 		{
 			EnsurePlayer(victimId);
 			JObject e = Entry(victimId);
@@ -391,22 +438,22 @@ internal static class PvpTargetStore
 				long displaced = live.Value<long?>("opponent") ?? 0;
 				live["opponent"] = attackerId;
 				live["destroyed"] = false;
-				Save();
+				Save(victimId, e);
 				Logger.Write($"[PvpTarget] player {victimId}: RETALIATE placement replaced the primary tile {primary}'s " +
-					$"opponent {displaced} with attacker {attackerId} '{OpponentName(attackerId)}' (no destroyed slot existed).");
+					$"opponent {displaced} with attacker {attackerId} (no destroyed slot existed).");
 				return primary;
 			}
 			if (chosen == null)
 			{
 				Logger.Write($"[PvpTarget] player {victimId}: no destroyed placement for the retaliate target " +
-					$"{attackerId} '{OpponentName(attackerId)}' (every slot is a live, un-attacked target).");
+					$"{attackerId} (every slot is a live, un-attacked target).");
 				return -1;
 			}
 			int tile = int.Parse(chosen);
 			tiles[chosen] = TileEntry(attackerId, false);
-			Save();
+			Save(victimId, e);
 			Logger.Write($"[PvpTarget] player {victimId}: RETALIATE placement — tile {tile} (region {tile >> 8}, " +
-				$"node {tile & 255}) now belongs to attacker {attackerId} '{OpponentName(attackerId)}' (alive).");
+				$"node {tile & 255}) now belongs to attacker {attackerId} (alive).");
 			return tile;
 		}
 	}
@@ -424,74 +471,64 @@ internal static class PvpTargetStore
 	// that still leaves a choice.
 	public static long PickOpponent(long excludeId, HashSet<long> alreadyUsed)
 	{
-		List<long> candidates = new List<long>();
-		List<long> fallback = new List<long>();
-		foreach (long id in GameStateStore.GetPlayerIds())
+		// Use authoritative MongoDB avatar IDs, including accounts created
+		// since startup; local legacy save files are not an opponent catalog.
+		// The catalog is cached and sampled at random: no per-call scan.
+		bool Eligible(long id) => id >= 100000 && id != excludeId && id != RegionTileOwner;
+		Random random;
+		lock (Rng) random = new Random(Rng.Next());
+		long pick = GameStateStore.PickRandomPlayerId(
+			id => Eligible(id) && (alreadyUsed == null || !alreadyUsed.Contains(id)), random);
+		if (pick > 0)
 		{
-			// Use authoritative MongoDB avatar IDs, including accounts created
-			// since startup; local legacy save files are not an opponent catalog.
-			if (id >= 100000 && id != excludeId && id != RegionTileOwner)
+			return pick;
+		}
+		pick = GameStateStore.PickRandomPlayerId(Eligible, random);
+		return pick > 0 ? pick : excludeId;
+	}
+
+	// Short-lived cache of what the map needs to show about an opponent. The
+	// map reveal asks once per explored tile; each used to decode a whole
+	// ~35 KB player document for two numbers and a name.
+	private sealed class Profile { internal int Level = 1; internal int Vp; internal string Name; internal long Expires; }
+	private static readonly System.Collections.Concurrent.ConcurrentDictionary<long, Profile> Profiles =
+		new System.Collections.Concurrent.ConcurrentDictionary<long, Profile>();
+
+	private static Profile ProfileOf(long opponentId)
+	{
+		long now = Environment.TickCount64;
+		if (Profiles.TryGetValue(opponentId, out Profile cached) && cached.Expires > now)
+		{
+			return cached;
+		}
+		Profile fresh = new Profile { Expires = now + 10000 };
+		try
+		{
+			if (GameStateStore.TryReadAvatarSummary(opponentId, out int level, out int vp, out string name))
 			{
-				fallback.Add(id);
-				if (alreadyUsed == null || !alreadyUsed.Contains(id))
-				{
-					candidates.Add(id);
-				}
+				fresh.Level = level; fresh.Vp = vp; fresh.Name = name;
 			}
 		}
-		if (candidates.Count > 0)
+		catch (JsonException)
 		{
-			return candidates[RandomIndex(candidates.Count)];
 		}
-		if (fallback.Count > 0)
-		{
-			return fallback[RandomIndex(fallback.Count)];
-		}
-		return excludeId;
+		if (Profiles.Count > 20000) Profiles.Clear();
+		Profiles[opponentId] = fresh;
+		return fresh;
 	}
 
-	// The owner's level and victory points straight out of the pp save — the
-	// TileLevel/VictoryPoint fields of the reveal's AddMapTileCommand.
+	// The owner's level and victory points — the TileLevel/VictoryPoint fields of
+	// the reveal's AddMapTileCommand.
 	public static void OpponentProfile(long opponentId, out int level, out int victoryPoints)
 	{
-		level = 1;
-		victoryPoints = 0;
-		string file = $"Saves/pp/{opponentId}.json";
-		if (!GameStateStore.TryReadAllText(file, out string data))
-		{
-			return;
-		}
-		try
-		{
-			JObject json = JObject.Parse(data);
-			level = json.Value<int?>("Level") ?? 1;
-			victoryPoints = json.Value<int?>("VictoryPoint") ?? 0;
-		}
-		catch (JsonException)
-		{
-		}
+		Profile profile = ProfileOf(opponentId);
+		level = profile.Level;
+		victoryPoints = profile.Vp;
 	}
 
-	// The display name straight out of the pp save, without loading a full
-	// avatar. The pp saves key the name "PlayerName"; "avatar_name" is the
-	// older spelling some saves may still carry.
+	// The display name, without loading a full avatar.
 	public static string OpponentName(long opponentId)
 	{
-		string file = $"Saves/pp/{opponentId}.json";
-		if (!GameStateStore.TryReadAllText(file, out string data))
-		{
-			return "Player " + opponentId;
-		}
-		try
-		{
-			JObject json = JObject.Parse(data);
-			return json.Value<string>("PlayerName")
-				?? json.Value<string>("avatar_name")
-				?? ("Player " + opponentId);
-		}
-		catch (JsonException)
-		{
-			return "Player " + opponentId;
-		}
+		return ProfileOf(opponentId).Name ?? ("Player " + opponentId);
 	}
 }

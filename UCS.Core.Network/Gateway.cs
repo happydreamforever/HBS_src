@@ -42,7 +42,9 @@ internal class Gateway : IDisposable
 		try
 		{
 			Listener.Bind(new IPEndPoint(IPAddress.Any, Utils.ParseConfigInt("ServerPort")));
-			Listener.Listen(200);
+			// A reconnect storm (server restart, 2000+ clients) must queue in the kernel,
+			// not overflow: the OS clamps this to net.core.somaxconn.
+			Listener.Listen(4096);
 			if (tlsOptions != null)
 			{
 				_tlsAdapter = new HbsTlsAdapter(this, tlsOptions);
@@ -61,6 +63,14 @@ internal class Gateway : IDisposable
 		SocketAsyncEventArgs e = new SocketAsyncEventArgs();
 		e.Completed += OnAcceptCompleted;
 		StartAccept(e);
+	}
+
+	private SocketAsyncEventArgs NewReadArgs()
+	{
+		SocketAsyncEventArgs e = new SocketAsyncEventArgs();
+		e.SetBuffer(new byte[2048], 0, 2048);
+		e.Completed += OnReceiveCompleted;
+		return e;
 	}
 
 	internal void Initialize()
@@ -99,7 +109,9 @@ internal class Gateway : IDisposable
 		if (Socket != null && Socket.Connected && AsyncEvent.SocketError == SocketError.Success)
 		{
 			Logger.Write($"New client connected -> {((IPEndPoint)Socket.RemoteEndPoint).Address}");
-			SocketAsyncEventArgs ReadEvent = ReadPool.Dequeue();
+			// MaxOnlinePlayers only sizes the pre-allocated pool. Past it, allocate
+			// instead of silently dropping the connection (the old hard cap).
+			SocketAsyncEventArgs ReadEvent = ReadPool.Dequeue() ?? NewReadArgs();
 			if (ReadEvent != null)
 			{
 				Device device = new Device(Socket)

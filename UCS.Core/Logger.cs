@@ -16,7 +16,6 @@ internal class Logger
 
 	private static readonly string path = "Logs/log_" + timestamp + "_.txt";
 
-	private static readonly SemaphoreSlim _fileLock = new SemaphoreSlim(1);
 
 	static Logger()
 	{
@@ -55,127 +54,107 @@ internal class Logger
 		}
 	}
 
-	public static async void Write(string text)
+	// One dedicated writer thread owns the console and a persistent file handle.
+	// Callers only enqueue: the previous implementation took a global semaphore,
+	// re-opened the log file and wrote to the console on the CALLING thread for
+	// every line, which serialized every request thread behind disk/terminal I/O.
+	private struct Entry
 	{
-		if (getlevel == 0)
-		{
-			return;
-		}
-		try
-		{
-			await _fileLock.WaitAsync();
-			if (getlevel == 1)
-			{
-				Console.ForegroundColor = ConsoleColor.DarkGreen;
-				Console.Write("[UBS]    ");
-				Console.ResetColor();
-				Console.WriteLine(text);
-			}
-			using StreamWriter sw = new StreamWriter(path, append: true);
-			await sw.WriteLineAsync("[LOG]    " + text + " at " + DateTime.UtcNow);
-		}
-		finally
-		{
-			_fileLock.Release();
-		}
+		public string ConsolePrefix;
+		public ConsoleColor Color;
+		public bool WholeLineColored;
+		public string FilePrefix; // null: console only
+		public string Text;
+		public DateTime Utc;
 	}
 
-	public static async void WriteWarning(string text)
+	private const int QueueLimit = 200000;
+	private static readonly System.Collections.Concurrent.BlockingCollection<Entry> Queue =
+		new System.Collections.Concurrent.BlockingCollection<Entry>(QueueLimit);
+	private static Thread _writer;
+	private static readonly object WriterStart = new object();
+	private static long _dropped;
+
+	private static void Emit(Entry entry)
 	{
-		if (getlevel == 0)
+		if (getlevel == 0) return;
+		if (_writer == null)
 		{
-			return;
-		}
-		try
-		{
-			await _fileLock.WaitAsync();
-			if (getlevel == 1)
+			lock (WriterStart)
 			{
-				Console.ForegroundColor = ConsoleColor.DarkYellow;
-				Console.Write("[Warning]    ");
-				Console.ResetColor();
-				Console.WriteLine(text);
+				if (_writer == null)
+				{
+					Thread thread = new Thread(WriterLoop) { IsBackground = true, Name = "HBS log writer" };
+					_writer = thread;
+					thread.Start();
+					AppDomain.CurrentDomain.ProcessExit += (_, __) => Flush();
+				}
 			}
-			using StreamWriter sw = new StreamWriter(path, append: true);
-			await sw.WriteLineAsync("[Warning]    " + text + " at " + DateTime.UtcNow);
 		}
-		finally
-		{
-			_fileLock.Release();
-		}
+		entry.Utc = DateTime.UtcNow;
+		// Never block a request thread on logging: shed lines when saturated.
+		if (!Queue.TryAdd(entry)) Interlocked.Increment(ref _dropped);
 	}
 
-	public static async void WriteDebug(string text)
+	// Drains what is queued (used at shutdown); bounded wait.
+	internal static void Flush()
 	{
-		if (getlevel == 0)
-		{
-			return;
-		}
-		try
-		{
-			await _fileLock.WaitAsync();
-			if (getlevel == 1)
-			{
-				Console.ForegroundColor = ConsoleColor.Yellow;
-				Console.Write("[DEBUG]    ");
-				Console.ResetColor();
-				Console.WriteLine(text);
-			}
-			using StreamWriter sw = new StreamWriter(path, append: true);
-			await sw.WriteLineAsync("[DEBUG]    " + text + " at " + DateTime.UtcNow);
-		}
-		finally
-		{
-			_fileLock.Release();
-		}
+		for (int i = 0; i < 200 && Queue.Count > 0; i++) Thread.Sleep(10);
+		Thread.Sleep(20);
 	}
 
-	public static async void WriteDebug_BaseGenerator(string text)
+	private static void WriterLoop()
 	{
-		if (getlevel == 0)
-		{
-			return;
-		}
+		StreamWriter file = null;
 		try
 		{
-			await _fileLock.WaitAsync();
-			if (getlevel == 1)
-			{
-				Console.ForegroundColor = ConsoleColor.Cyan;
-				Console.Write("[BaseGenerator]    ");
-				Console.ResetColor();
-				Console.WriteLine(text);
-			}
+			Directory.CreateDirectory("Logs");
+			file = new StreamWriter(new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite), new System.Text.UTF8Encoding(false), 65536);
 		}
-		finally
+		catch (Exception) { file = null; }
+		foreach (Entry entry in Queue.GetConsumingEnumerable())
 		{
-			_fileLock.Release();
+			try
+			{
+				if (getlevel == 1)
+				{
+					if (entry.WholeLineColored)
+					{
+						Console.ForegroundColor = entry.Color;
+						Console.WriteLine(entry.ConsolePrefix + entry.Text);
+						Console.ResetColor();
+					}
+					else
+					{
+						Console.ForegroundColor = entry.Color;
+						Console.Write(entry.ConsolePrefix);
+						Console.ResetColor();
+						Console.WriteLine(entry.Text);
+					}
+				}
+				if (entry.FilePrefix != null && file != null)
+					file.WriteLine(entry.FilePrefix + entry.Text + " at " + entry.Utc);
+				if (Queue.Count == 0)
+				{
+					file?.Flush();
+					long dropped = Interlocked.Exchange(ref _dropped, 0);
+					if (dropped > 0) file?.WriteLine("[LOG]    log queue was saturated; dropped " + dropped + " line(s)");
+				}
+			}
+			catch (Exception) { }
 		}
+		file?.Flush();
 	}
 
-	public static async void WriteError(string text)
-	{
-		if (getlevel == 0)
-		{
-			return;
-		}
-		try
-		{
-			await _fileLock.WaitAsync();
-			if (getlevel == 1)
-			{
-				Console.ForegroundColor = ConsoleColor.Red;
-				Console.WriteLine("[LOG]    " + text);
-				Console.ResetColor();
-			}
-			using StreamWriter sw = new StreamWriter(path, append: true);
-			await sw.WriteLineAsync("[LOG]    " + text + " at " + DateTime.UtcNow);
-		}
-		finally
-		{
-			_fileLock.Release();
-		}
-	}
+	public static void Write(string text) => Emit(new Entry { ConsolePrefix = "[UBS]    ", Color = ConsoleColor.DarkGreen, FilePrefix = "[LOG]    ", Text = text });
+
+	public static void WriteWarning(string text) => Emit(new Entry { ConsolePrefix = "[Warning]    ", Color = ConsoleColor.DarkYellow, FilePrefix = "[Warning]    ", Text = text });
+
+	public static void WriteDebug(string text) => Emit(new Entry { ConsolePrefix = "[DEBUG]    ", Color = ConsoleColor.Yellow, FilePrefix = "[DEBUG]    ", Text = text });
+
+	public static void WriteDebug_BaseGenerator(string text) => Emit(new Entry { ConsolePrefix = "[BaseGenerator]    ", Color = ConsoleColor.Cyan, FilePrefix = null, Text = text });
+
+	public static void WriteError(string text) => Emit(new Entry { ConsolePrefix = "[LOG]    ", Color = ConsoleColor.Red, WholeLineColored = true, FilePrefix = "[LOG]    ", Text = text });
 
 	public static void WriteCenter(string _String)
 	{

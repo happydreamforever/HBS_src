@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UCS.Database;
@@ -120,7 +121,50 @@ internal static class RankingListManager
 	// never needs). Alliance membership is reconciled against the alliance store
 	// the same way LoadFromJSONHBSimple does, so kicked/renamed task forces
 	// show up correctly.
+	// Every ranking request used to re-read and re-parse EVERY avatar (1 s at 2k
+	// players, ~10 s at 20k), concurrently per requester. One shared snapshot is
+	// served instead: built once, refreshed in the background when older than
+	// SnapshotTtlMs, so requests never wait on a rebuild after the first one.
+	private const int SnapshotTtlMs = 20000;
+	private static readonly object SnapshotLock = new object();
+	private static List<PlayerSnapshot> _snapshots;
+	private static long _snapshotsAt;
+	private static int _snapshotRefreshing;
+
 	private static List<PlayerSnapshot> LoadSnapshots()
+	{
+		List<PlayerSnapshot> current = Volatile.Read(ref _snapshots);
+		if (current == null)
+		{
+			lock (SnapshotLock) // single flight: concurrent first requests share one build
+			{
+				if (_snapshots == null)
+				{
+					_snapshots = LoadSnapshotsUncached();
+					_snapshotsAt = Environment.TickCount64;
+				}
+				return _snapshots;
+			}
+		}
+		if (Environment.TickCount64 - Volatile.Read(ref _snapshotsAt) > SnapshotTtlMs
+			&& Interlocked.Exchange(ref _snapshotRefreshing, 1) == 0)
+		{
+			System.Threading.Tasks.Task.Run(() =>
+			{
+				try
+				{
+					List<PlayerSnapshot> fresh = LoadSnapshotsUncached();
+					Volatile.Write(ref _snapshots, fresh);
+					Volatile.Write(ref _snapshotsAt, Environment.TickCount64);
+				}
+				catch (Exception) { /* keep serving the previous snapshot */ }
+				finally { Volatile.Write(ref _snapshotRefreshing, 0); }
+			});
+		}
+		return current;
+	}
+
+	private static List<PlayerSnapshot> LoadSnapshotsUncached()
 	{
 		List<PlayerSnapshot> snapshots = new List<PlayerSnapshot>();
 		foreach (string avatarJson in GameStateStore.ReadPlayerAvatars())

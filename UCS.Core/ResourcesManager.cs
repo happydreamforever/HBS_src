@@ -293,6 +293,7 @@ internal class ResourcesManager : IDisposable
 				m_vOnlinePlayers.Remove(playerId);
 			}
 			m_vInMemoryLevels.TryRemove(level.Avatar.UserID);
+			PlayerSaveMysqlMirror.ForgetAutosave(level.Avatar.UserID);
 			if (level.Client != null) m_vClients.TryRemove(level.Client.SocketHandle);
 			Program.TitleD();
 		}

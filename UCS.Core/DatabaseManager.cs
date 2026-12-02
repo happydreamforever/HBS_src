@@ -74,7 +74,10 @@ internal class DatabaseManager
             bool online = ResourcesManager.m_vInMemoryLevels.TryGetValue(player.Avatar.UserID, out Level current);
             if ((online && current != player) || (onlyOnline && !online)) return;
             player.homeBaseManager.ProcessHomeBase();
-            PlayerSaveMysqlMirror.Save(player);
+            // Autosave skips players whose state did not change; every other save
+            // (logout, explicit) always writes.
+            if (onlyOnline) PlayerSaveMysqlMirror.SaveIfChanged(player);
+            else PlayerSaveMysqlMirror.Save(player);
         }
     }
 }

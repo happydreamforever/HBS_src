@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Collections.Concurrent;
 using System.IO;
 using System.Linq;
@@ -174,6 +176,52 @@ internal static class GameStateStore
         CleanupPayload(old?.GetValue("Value", BsonNull.Value), value);
     }
 
+    // ---- per-player PvP placements ----------------------------------------------
+    private static IMongoCollection<BsonDocument> PvpTargets => Collection("PvpTargets");
+
+    internal static string ReadPvpTarget(long id)
+    {
+        Initialize();
+        BsonDocument document = PvpTargets.Find(Builders<BsonDocument>.Filter.Eq("_id", id)).FirstOrDefault();
+        return document == null ? null : document["Entry"].ToJson(JsonSettings);
+    }
+
+    internal static void WritePvpTarget(long id, string json)
+    {
+        Initialize();
+        BsonDocument entry = BsonDocument.Parse(json);
+        PvpTargets.ReplaceOne(Builders<BsonDocument>.Filter.Eq("_id", id),
+            new BsonDocument { { "_id", id }, { "Entry", entry }, { "UpdatedAtUtc", DateTime.UtcNow } },
+            new ReplaceOptions { IsUpsert = true });
+    }
+
+    // Level / victory points / display name straight from the avatar subdocument:
+    // a projection read instead of decoding a ~35 KB player (home included).
+    internal static bool TryReadAvatarSummary(long id, out int level, out int victoryPoints, out string name)
+    {
+        Initialize();
+        level = 1; victoryPoints = 0; name = null;
+        BsonDocument document = Players.Find(PlayerFilter(id))
+            .Project(Builders<BsonDocument>.Projection.Include("Avatar.Level").Include("Avatar.VictoryPoint")
+                .Include("Avatar.PlayerName").Include("Avatar.avatar_name").Exclude("_id")).FirstOrDefault();
+        if (document != null && document.TryGetValue("Avatar", out BsonValue avatar) && avatar.IsBsonDocument && avatar.AsBsonDocument.ElementCount > 0)
+        {
+            BsonDocument a = avatar.AsBsonDocument;
+            if (a.TryGetValue("Level", out BsonValue l) && l.IsNumeric) level = l.ToInt32();
+            if (a.TryGetValue("VictoryPoint", out BsonValue v) && v.IsNumeric) victoryPoints = v.ToInt32();
+            if (a.TryGetValue("PlayerName", out BsonValue n) && n.IsString) name = n.AsString;
+            else if (a.TryGetValue("avatar_name", out BsonValue n2) && n2.IsString) name = n2.AsString;
+            return true;
+        }
+        // Chunked or legacy-string avatar (or no such player): take the full path.
+        if (!TryReadPlayer(id, out string avatarJson, out _)) return false;
+        var json = Newtonsoft.Json.Linq.JObject.Parse(avatarJson);
+        level = json.Value<int?>("Level") ?? 1;
+        victoryPoints = json.Value<int?>("VictoryPoint") ?? 0;
+        name = json.Value<string>("PlayerName") ?? json.Value<string>("avatar_name");
+        return true;
+    }
+
     public static void CreateAllText(string key, string json)
     {
         Initialize();
@@ -239,7 +287,9 @@ internal static class GameStateStore
             {
                 avatarJson = ReadPlayerComponent(document, "Avatar", "AvatarJson");
                 homeJson = ReadPlayerComponent(document, "Home", "GameObjects", "HomeJson");
-                ValidatePlayer(id, avatarJson, homeJson);
+                // Both components were just decoded from stored BSON (or validated as
+                // JSON by ReadPlayerComponent), so only the id still needs checking.
+                ValidateStoredAvatarId(id, document, avatarJson);
                 return true;
             }
             catch (InvalidDataException)
@@ -269,6 +319,7 @@ internal static class GameStateStore
                 Projection = BlobProjection("Avatar", "Home") });
         CleanupPayload(old?.GetValue("Avatar", BsonNull.Value), avatar);
         CleanupPayload(old?.GetValue("Home", BsonNull.Value), home);
+        RegisterPlayerId(id);
     }
 
     public static void EnsurePlayer(long id, string avatarJson, string homeJson)
@@ -287,6 +338,7 @@ internal static class GameStateStore
                 .SetOnInsert("CreatedAtUtc", DateTime.UtcNow).SetOnInsert("UpdatedAtUtc", DateTime.UtcNow),
                 new UpdateOptions { IsUpsert = true });
             if (result.UpsertedId == null) { CleanupPayload(avatar, null); CleanupPayload(home, null); }
+            RegisterPlayerId(id);
         }
         catch (MongoWriteException error) when (error.WriteError.Category == ServerErrorCategory.DuplicateKey)
         {
@@ -313,12 +365,130 @@ internal static class GameStateStore
         CleanupPayload(old.GetValue(field, BsonNull.Value), value);
     }
 
+    // ---- player id catalog -------------------------------------------------
+    // Every login used to pay a full-collection scan (PickOpponent) and the scan
+    // pulled whole documents through the Mongo cache. The catalog is scanned once,
+    // refreshed in the background, and kept current by RegisterPlayerId.
+    private const int PlayerIdRefreshMs = 60000;
+    private static readonly object IdCatalogLock = new object();
+    private static List<long> _idList;              // append-only between refreshes
+    private static HashSet<long> _idSet;
+    private static HashSet<long> _legacyIds = new HashSet<long>(); // docs without PlayerId (first scan only)
+    private static long _idCatalogAt;
+    private static int _idRefreshRunning;
+
+    private static List<long> ScanPlayerIds(bool includeLegacy)
+    {
+        var ids = new HashSet<long>();
+        // Covered by the unique PlayerId index: no document is fetched.
+        foreach (BsonDocument document in Players.Find(Builders<BsonDocument>.Filter.Exists("PlayerId"),
+            new FindOptions { Hint = "uq_game_player_id" })
+            .Project(Builders<BsonDocument>.Projection.Include("PlayerId").Exclude("_id")).ToList())
+        {
+            long id = document.GetValue("PlayerId", BsonNull.Value).IsBsonNull ? 0 : document["PlayerId"].ToInt64();
+            if (id > 0) ids.Add(id);
+        }
+        if (includeLegacy)
+        {
+            var legacy = new HashSet<long>();
+            foreach (BsonDocument document in Players.Find(Builders<BsonDocument>.Filter.Exists("PlayerId", false))
+                .Project(Builders<BsonDocument>.Projection.Include("_id")).ToList())
+            {
+                long id = NumericId(document);
+                if (id > 0) { legacy.Add(id); ids.Add(id); }
+            }
+            lock (IdCatalogLock) _legacyIds = legacy;
+        }
+        else lock (IdCatalogLock) ids.UnionWith(_legacyIds);
+        return ids.OrderBy(id => id).ToList();
+    }
+
+    private static void EnsureIdCatalog()
+    {
+        Initialize();
+        if (_idList == null)
+        {
+            lock (IdCatalogLock)
+            {
+                if (_idList != null) return;
+            }
+            List<long> scanned = ScanPlayerIds(true);
+            lock (IdCatalogLock)
+            {
+                if (_idList != null) return;
+                _idList = scanned; _idSet = new HashSet<long>(scanned); _idCatalogAt = Environment.TickCount64;
+            }
+            return;
+        }
+        if (Environment.TickCount64 - Volatile.Read(ref _idCatalogAt) > PlayerIdRefreshMs
+            && Interlocked.Exchange(ref _idRefreshRunning, 1) == 0)
+        {
+            Task.Run(() =>
+            {
+                try
+                {
+                    List<long> scanned = ScanPlayerIds(false);
+                    lock (IdCatalogLock)
+                    {
+                        // Keep ids registered while the scan ran.
+                        var scannedSet = new HashSet<long>(scanned);
+                        foreach (long id in _recent) if (scannedSet.Add(id)) scanned.Add(id);
+                        scanned.Sort();
+                        _idList = scanned; _idSet = new HashSet<long>(scanned); _recent.Clear();
+                        _idCatalogAt = Environment.TickCount64;
+                    }
+                }
+                catch (Exception) { /* keep the previous catalog; retry next time */ }
+                finally { Volatile.Write(ref _idRefreshRunning, 0); }
+            });
+        }
+    }
+
+    private static readonly HashSet<long> _recent = new HashSet<long>();
+
+    internal static void RegisterPlayerId(long id)
+    {
+        if (id <= 0) return;
+        lock (IdCatalogLock)
+        {
+            if (_idList == null) return; // the first scan will see it
+            _recent.Add(id);
+            if (_idSet.Add(id)) _idList.Add(id);
+        }
+    }
+
+    // Authoritative enumeration (admin/API/rematch): always a fresh scan, which
+    // also re-seeds the catalog used by the hot random-opponent pick.
     public static List<long> GetPlayerIds()
     {
         Initialize();
-        return Players.Find(Builders<BsonDocument>.Filter.Empty)
-            .Project(Builders<BsonDocument>.Projection.Include("PlayerId").Include("_id")).ToList()
-            .Select(document => NumericId(document)).Where(id => id > 0).Distinct().OrderBy(id => id).ToList();
+        List<long> scanned = ScanPlayerIds(true);
+        lock (IdCatalogLock)
+        {
+            _idList = new List<long>(scanned); _idSet = new HashSet<long>(scanned);
+            _recent.Clear(); _idCatalogAt = Environment.TickCount64;
+        }
+        return scanned;
+    }
+
+    // Uniform random catalog member that `accept` allows, without copying the
+    // catalog: random probes first, then one linear pass. 0 when none qualifies.
+    internal static long PickRandomPlayerId(Func<long, bool> accept, Random random)
+    {
+        EnsureIdCatalog();
+        lock (IdCatalogLock)
+        {
+            int count = _idList.Count;
+            if (count == 0) return 0;
+            for (int probe = 0; probe < 48; probe++)
+            {
+                long id = _idList[random.Next(count)];
+                if (accept(id)) return id;
+            }
+            var matches = new List<long>();
+            foreach (long id in _idList) if (accept(id)) matches.Add(id);
+            return matches.Count == 0 ? 0 : matches[random.Next(matches.Count)];
+        }
     }
 
     // Ranking scans use one cursor and never fetch home payloads. Legacy JSON
@@ -428,6 +598,16 @@ internal static class GameStateStore
         return (avatar, home);
     }
 
+    private static void ValidateStoredAvatarId(long id, BsonDocument document, string avatarJson)
+    {
+        BsonValue avatar = document.GetValue("Avatar", BsonNull.Value);
+        BsonValue savedId = avatar.IsBsonDocument && !IsBlob(avatar)
+            ? avatar.AsBsonDocument.GetValue("PlayerID", BsonNull.Value)
+            : BsonDocument.Parse(avatarJson).GetValue("PlayerID", BsonNull.Value);
+        if ((!savedId.IsInt32 && !savedId.IsInt64) || savedId.ToInt64() != id)
+            throw new InvalidDataException("PlayerID does not match the MongoDB player key");
+    }
+
     private static string ReadPlayerComponent(BsonDocument document, params string[] names)
     {
         foreach (string name in names)
@@ -435,8 +615,13 @@ internal static class GameStateStore
             if (!document.TryGetValue(name, out BsonValue value) || value.IsBsonNull) continue;
             // Compatibility with older Mongo-only/mirror documents containing JSON strings.
             string json = value.IsString ? value.AsString : ReadPayload(value);
-            try { BsonDocument.Parse(json); }
-            catch (Exception error) { throw new InvalidDataException("Malformed MongoDB player component " + name, error); }
+            // Native BSON documents are valid by construction; only JSON strings and
+            // chunked payloads (checksummed, but arbitrary text) need a syntax check.
+            if (value.IsString || IsBlob(value))
+            {
+                try { BsonDocument.Parse(json); }
+                catch (Exception error) { throw new InvalidDataException("Malformed MongoDB player component " + name, error); }
+            }
             return json;
         }
         throw new InvalidDataException("MongoDB player record lacks " + names[0] + "; refusing to replace it with a default");

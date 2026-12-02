@@ -21,10 +21,14 @@
          web.config; this server is a console host, not an IIS site. -->
     <EnableDefaultContentItems>false</EnableDefaultContentItems>
     <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
-    <!-- The Web SDK turns on server GC by default. The game server has always run
-         with workstation GC; changing that is a memory/latency decision, not a
-         side effect of the hosting move. -->
-    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <!-- Server GC. Live load tests (2,000+ concurrent players, 35 KB player
+         documents) showed workstation GC is single-threaded and stops every
+         request thread, so logins could not scale with cores: 2,000 logins took
+         37 s with workstation GC and 7.6 s with server GC. Server GC makes one
+         heap per core; on very large hosts cap it with the environment variable
+         COMPlus_GCHeapCount (the runtimeconfig knob only exists from .NET 5),
+         e.g. COMPlus_GCHeapCount=8. COMPlus_gcServer=0 restores workstation GC. -->
+    <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
 
   <ItemGroup>

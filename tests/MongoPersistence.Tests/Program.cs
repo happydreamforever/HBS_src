@@ -135,6 +135,7 @@ internal static class Program
         Check(GameStateStore.NextId("player") >= 100000,
             "A fresh Mongo database allocates game accounts above the reserved system-shell range");
         ScalingChecks.Run(Check);
+        LoginScalabilityChecks.Run(Check);
         GenericStateRoundTrips();
         PlayerPairSemantics();
         await AtomicPairAndEnsureConcurrency();

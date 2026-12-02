@@ -54,7 +54,15 @@ internal class Resources
 		finally
 		{
 			try { AdminChatNotifier?.Stop(); }
-			finally { Gateway?.Dispose(); }
+			finally
+			{
+				try { Gateway?.Dispose(); }
+				finally
+				{
+					// Queued log lines must reach disk.
+					Logger.Flush();
+				}
+			}
 		}
 	}
 }
